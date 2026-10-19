@@ -21,6 +21,11 @@ BugReports: https://github.com/cttir/segmantR/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports:
+    digest,
+    dplyr,
+    rlang,
+    sf (>= 1.0.0),
+    stars (>= 0.6.0),
     cli,
     ggplot2 (>= 3.4.0),
     graphics,
@@ -36,9 +41,9 @@ Suggests:
     bslib (>= 0.5.0),
     callr,
     covr,
-    digest,
     DT,
     EBImage,
+    htmlwidgets,
     knitr,
     magick,
     nanoparquet,
@@ -47,7 +52,6 @@ Suggests:
     processx,
     reticulate (>= 1.35),
     rmarkdown,
-    sf,
     shinycssloaders,
     shinyjs,
     simpleSeg,
