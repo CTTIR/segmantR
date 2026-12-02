@@ -90,5 +90,5 @@ mdl <- new_sg_trained_model(
   training_metrics = list(n_epochs = 50L)
 )
 out <- sg_package_model(mdl, tempfile(fileext = ".segmantR"))
-#> ✔ Model packaged to /tmp/RtmpDoN4aY/file20362afc9903.segmantR.
+#> ✔ Model packaged to /tmp/Rtmp54X0wF/file1fe01b30b52a.segmantR.
 ```
