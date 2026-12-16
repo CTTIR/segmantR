@@ -10,3 +10,8 @@
   filter: none;
   background-color: #ffffff;
 }
+
+/* Keep the article sidebar inside the mobile viewport. */
+@media (max-width: 767.98px) {
+  .row > aside.col-md-3 { margin-inline: 0; }
+}

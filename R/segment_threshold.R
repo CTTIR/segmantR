@@ -50,13 +50,20 @@ sg_segment_threshold <- function(image,
 
   stopifnot(inherits(image, "sg_image"))
   method <- match.arg(method)
-  channel <- as.integer(channel)
+  channel <- .sg_whole(channel)
   block_size <- as.integer(block_size)
   min_area <- as.integer(min_area)
   max_area <- as.integer(max_area)
 
   # Extract the requested channel
   ch <- .extract_channel(image, channel)
+
+  valid <- .sg_support(image,channel)
+  if (any(!valid)) {
+    if (method == "adaptive") .sg_abort("Adaptive threshold requires full spectral support.")
+    ch[!valid] <- NA_real_
+  }
+  if (!any(is.finite(ch))) .sg_abort("No usable intensity support.")
 
   # --- Apply threshold ----------------------------------------------------
   binary <- switch(
@@ -86,6 +93,8 @@ sg_segment_threshold <- function(image,
   binary <- .morphological_cleanup(binary, open_size = open_size,
                                    fill_holes = do_fill)
 
+  binary[!valid] <- 0L
+
   # --- Connected-component labelling --------------------------------------
   labels <- .connected_components(binary)
 
@@ -101,6 +110,9 @@ sg_segment_threshold <- function(image,
 
   new_sg_mask(
     labels = labels,
+    image_id = image$id, origin = image$origin, plane = image$plane,
+    provenance = if (!is.null(image$metadata$hsi_valid))
+      list(hsi_transform = image$transform_digest, hsi_valid = valid) else list(),
     model_info = list(
       method = paste0("threshold:", method),
       channel = channel,

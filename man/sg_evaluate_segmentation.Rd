@@ -8,7 +8,8 @@ sg_evaluate_segmentation(
   predicted,
   ground_truth,
   metrics = c("dice", "jaccard", "aji", "panoptic_quality", "ap50", "ap75",
-    "f1_detection")
+    "f1_detection"),
+  valid = NULL
 )
 }
 \arguments{
@@ -19,6 +20,10 @@ sg_evaluate_segmentation(
 \item{metrics}{Character vector of metrics to compute. One or more of
 \code{"dice"}, \code{"jaccard"}, \code{"aji"}, \code{"panoptic_quality"}, \code{"ap50"},
 \code{"ap75"}, \code{"f1_detection"}. Default is all.}
+
+\item{valid}{Optional logical evaluation support. Missing and false entries
+are excluded along with exclusions attached to either mask. All-excluded
+input is rejected. The support attribute records coverage and empty strata.}
 }
 \value{
 An \code{sg_eval} S3 object (a tibble with columns \code{metric} and \code{value})

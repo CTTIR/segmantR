@@ -7,6 +7,9 @@
 #'
 #' @param predicted An `sg_mask` object with predicted segmentation.
 #' @param ground_truth An `sg_mask` object with ground truth segmentation.
+#' @param valid Optional logical evaluation support. Missing and false entries
+#'   are excluded along with exclusions attached to either mask. All-excluded
+#'   input is rejected. The support attribute records coverage and empty strata.
 #' @param metrics Character vector of metrics to compute. One or more of
 #'   `"dice"`, `"jaccard"`, `"aji"`, `"panoptic_quality"`, `"ap50"`,
 #'   `"ap75"`, `"f1_detection"`. Default is all.
@@ -34,7 +37,7 @@
 sg_evaluate_segmentation <- function(predicted, ground_truth,
                                      metrics = c("dice", "jaccard", "aji",
                                                  "panoptic_quality", "ap50",
-                                                 "ap75", "f1_detection")) {
+                                                 "ap75", "f1_detection"), valid = NULL) {
   if (!inherits(predicted, "sg_mask")) {
     cli::cli_abort("{.arg predicted} must be an {.cls sg_mask} object.")
   }
@@ -52,6 +55,14 @@ sg_evaluate_segmentation <- function(predicted, ground_truth,
   pred_lab <- predicted$labels
   gt_lab <- ground_truth$labels
 
+  support <- matrix(TRUE,nrow(pred_lab),ncol(pred_lab))
+  for (v in list(valid,predicted$provenance$hsi_valid,ground_truth$provenance$hsi_valid)) {
+    if (is.null(v)) next
+    if (!is.logical(v) || !identical(dim(v),dim(support))) .sg_abort("Invalid evaluation support.")
+    support <- support & !is.na(v) & v
+  }
+  if (!any(support)) .sg_abort("No usable evaluation support.")
+  pred_lab[!support] <- gt_lab[!support] <- 0L
   results <- tibble::tibble(
     metric = character(0),
     value = numeric(0)
@@ -118,6 +129,8 @@ sg_evaluate_segmentation <- function(predicted, ground_truth,
                                              value = f1_val))
   }
 
+  attr(results, "support") <- list(usable = sum(support), excluded = sum(!support),
+    empty_reference = !any(gt_lab > 0L), empty_prediction = !any(pred_lab > 0L))
   class(results) <- c("sg_eval", class(results))
 
   cli::cli_inform(c("v" = "Computed {nrow(results)} segmentation metric{?s}."))

@@ -20,6 +20,7 @@ reference:
       - sg_read_field
       - sg_read_fields
       - sg_read_envi
+      - sg_from_hsi_block
       - sg_envi_info
       - sg_image_channels
       - sg_select_channel

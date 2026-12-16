@@ -1,0 +1,139 @@
+spectral_fixture <- function() {
+  d <- c(2L,3L,2L,2L)
+  list(values = array(seq_len(prod(d)), d), valid = array(TRUE,d),
+       spatial = array(TRUE,d[c(1,2,4)]), band_valid = matrix(TRUE,2,2),
+       quality = array(NA_integer_,d[c(1,2,4)]),
+       frames = data.frame(frame_id = c("f1","f2"), slot = c(1L,46L),
+         sequence_id = "s", acquisition_id = "a", time = c(0,2),
+         capture_tick = c("5000","7000"), clock_id = "A", segment = 1L,
+         timing_quality = "ordered"),
+       bands = data.frame(native_index = c(18,41), wavelength = c(540,670)),
+       geometry = list(origin = c(3,5), transform = diag(3)),
+       quantity = list(domain = "reflectance", unit = "fraction", gain = 1,
+                       offset = 0, applied = TRUE),
+       provenance = list(source_sha256 = strrep("a",64), interpretation = "v1",
+                        product = "stored"))
+}
+test_that("a checked crop retains native channels and source identity", {
+  b <- spectral_fixture()
+  a <- sg_from_hsi_block(b,46,c(2,1))
+  expect_equal(a$plane$t,45L)
+  expect_equal(a$bands$native_index,c(41,18))
+  expect_equal(a$pixels[,,1],b$values[,,2,2])
+  expect_error(sg_from_hsi_block(b,46,1.9),"whole")
+  expect_error(sg_select_channel(a,1.9),"whole")
+  expect_error(sg_from_hsi_block(b,2),"known slot")
+  crop <- a[1:2,2:3]
+  expect_identical(dim(crop$metadata$hsi_valid),c(2L,2L,2L))
+  expect_equal(crop$metadata$hsi_geometry$origin,c(4,5))
+})
+test_that("excluded samples never contribute to proposals or scores", {
+  b <- spectral_fixture()
+  b$values[1,2,2,1] <- 0
+  b$valid[2,3,1,1] <- FALSE
+  a <- sg_from_hsi_block(b,1)
+  z <- sg_select_channel(a,band_operation="ratio",band_a_nm=540,band_b_nm=670)
+  expect_equal(sum(is.na(z$pixels)),2)
+  mask <- suppressMessages(sg_segment_threshold(z,min_area=1L,
+                        morphology=list(open=0L,fill_holes=FALSE)))
+  rec <- sg_instance_proposals(mask,z)
+  expect_identical(rec$labels,mask$labels)
+  expect_identical(rec$status,"staged")
+  expect_equal(sum(rec$valid),4)
+  expect_error(sg_instance_proposals(mask,a),"does not match")
+  expect_error(sg_evaluate_segmentation(mask,mask,valid=matrix(FALSE,2,3)),"No usable")
+  ev <- suppressMessages(sg_evaluate_segmentation(mask,mask))
+  expect_equal(attr(ev,"support")$excluded,2)
+})
+
+
+native_fixture <- function(b) {
+  b$provenance$policy <- "native"
+  b$provenance$support <- list(scope = "native", calibrated = FALSE,
+                               rule = "native-v1")
+  b$frames$support_scope <- "native"
+  b$quantity <- list(domain = "unknown", unit = "native", gain = NA_real_,
+                     offset = NA_real_, applied = FALSE)
+  f <- b$frames
+  b$provenance$support_digest <- digest::digest(list(
+    b$provenance$product, f$support_reason, f$frame_flags, f$slot, f$time,
+    b$quality, b$valid, b$spatial, b$band_valid
+  ), algo = "sha256", serializeVersion = 2L)
+  b
+}
+
+test_that("native support permits descriptive proposals without physical ratios", {
+  b <- spectral_fixture()
+  b$frames$frame_flags <- c(0L, 80L)
+  b$frames$support_scope <- "native"
+  b$frames$support_reason <- "conditional"
+  b$provenance$policy <- "native"
+  b$provenance$support <- list(scope = "native", calibrated = FALSE)
+  expect_error(sg_from_hsi_block(b, 46), "native")
+  b$quality[1, 1, 2] <- 24L
+  b$valid[1, 1, , 2] <- FALSE
+  b$valid[2, 1, , 2] <- NA
+  b <- native_fixture(b)
+  changed <- b
+  changed$valid[1, 1, 1, 2] <- TRUE
+  expect_error(sg_from_hsi_block(changed, 46), "native")
+  a <- sg_from_hsi_block(b, 46)
+  expect_error(sg_select_channel(a, band_operation = "ratio",
+    band_a_nm = 540, band_b_nm = 670), "semantics")
+  z <- sg_select_channel(a, 1)
+  mask <- suppressMessages(sg_segment_threshold(z, min_area = 1L,
+    morphology = list(open = 0L, fill_holes = FALSE)))
+  rec <- sg_instance_proposals(mask, z)
+  expect_identical(rec$quantity, b$quantity)
+  expect_identical(rec$provenance$spectral, b$provenance)
+  expect_identical(rec$frame$frame_flags, 80L)
+  expect_identical(rec$quality, b$quality[, , 2])
+  expect_true(is.na(rec$support[2, 1]))
+  expect_false(rec$support[1, 1])
+  expect_equal(sum(rec$valid), 4)
+})
+
+test_that("a crop and proposal keep the original quality plane", {
+  b <- spectral_fixture()
+  b$stored_quality <- array(0L, dim(b$quality))
+  b$stored_quality[1, 2, 2] <- 24L
+  a <- sg_from_hsi_block(b, 46)
+  expect_identical(a[1:2, 2:3]$metadata$hsi_stored_quality, b$stored_quality[, 2:3, 2])
+  z <- sg_select_channel(a, 1)
+  mask <- suppressMessages(sg_segment_threshold(z, min_area = 1L,
+    morphology = list(open = 0L, fill_holes = FALSE)))
+  rec <- sg_instance_proposals(mask, z)
+  expect_false(rec$valid[1, 2])
+  expect_identical(rec$stored_quality, b$stored_quality[, , 2])
+})
+
+test_that("reference uncertainty follows verified samples only", {
+  b <- spectral_fixture()
+  u <- array(seq_along(b$values) / 100, dim(b$values))
+  b$uncertainty <- u
+  b$provenance$calibration <- list(id = "test")
+  b$frames$calibration_id <- "test"
+  b$frames$frame_flags <- NA_integer_
+  local_mocked_bindings(
+    .sg_reference_validator = function() function(x) identical(x, b)
+  )
+  z <- sg_from_hsi_block(b, 46, c(2, 1))
+  expect_identical(z$metadata$hsi_uncertainty, u[,,2:1,2])
+  expect_identical(z[,2:3]$metadata$hsi_uncertainty, u[,2:3,2:1,2])
+  expect_identical(sg_select_channel(z, 1)$metadata$hsi_uncertainty, u[,,2,2])
+  a <- sg_select_channel(z, band_operation = "ratio", band_a_nm = 540, band_b_nm = 670)
+  expect_null(a$metadata$hsi_uncertainty)
+  expect_true(is.na(z$metadata$hsi_frame$frame_flags))
+  a <- b
+  a$uncertainty[1] <- 42
+  expect_error(sg_from_hsi_block(a, 46), "calibration")
+  a <- spectral_fixture()
+  a$frames$calibration_id <- "partial"
+  expect_error(sg_from_hsi_block(a, 46), "calibration")
+  a <- spectral_fixture()
+  a$provenance$calibration <- list()
+  expect_error(sg_from_hsi_block(a, 46), "calibration")
+  a <- spectral_fixture()
+  a$uncertainty <- u
+  expect_error(sg_from_hsi_block(a, 46), "calibration")
+})

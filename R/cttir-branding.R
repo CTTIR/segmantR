@@ -15,7 +15,11 @@
   shiny::singleton(shiny::tags$head(
     shiny::tags$link(rel = "icon", type = "image/svg+xml",
                      href = .cttir_brand_uri("favicon.svg")),
-    shiny::tags$style(shiny::HTML(.cttir_brand_text("branding.css")))
+    shiny::tags$style(shiny::HTML(paste(
+      .cttir_brand_text("branding.css"),
+      .cttir_brand_text("hsi-app.css"),
+      .cttir_brand_text("workspace.css"), sep = "\n"
+    )))
   ))
 }
 

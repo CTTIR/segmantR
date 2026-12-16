@@ -1,6 +1,8 @@
 ---
 title: "Standard protocols, DNN training and QuPath/StarDist exchange"
-output: rmarkdown::html_vignette
+output:
+  rmarkdown::html_vignette:
+    css: hsi-vignette.css
 vignette: >
   %\VignetteIndexEntry{Standard protocols, DNN training and QuPath/StarDist exchange}
   %\VignetteEngine{knitr::rmarkdown}
@@ -34,6 +36,8 @@ resource_files:
 ```{r setup, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
+
+**CTTIR · Hyperspectral imaging** · [segmantR](https://github.com/CTTIR/segmantR) · [Suite](https://github.com/CTTIR/hyperloom)
 
 ```{r}
 library(segmantR)
