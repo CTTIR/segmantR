@@ -67,15 +67,16 @@ otsu
 #> Method: threshold:otsu
 ```
 
-Touching nuclei merge under a global threshold. A watershed seeded at
-the intensity peaks (`seed_method = "h_minima"`, with `h` as the minimum
-peak height) separates some of them:
+Touching nuclei merge under a global threshold. Try a watershed seeded
+from the distance transform of the foreground. In the current R backend,
+`h` selects a fraction of the largest foreground distance. The
+`"distance"` and `"h_minima"` options use the same seed rule.
 
 ``` r
 
-ws <- sg_segment_watershed(img, seed_method = "h_minima", h = 0.1,
+ws <- sg_segment_watershed(img, seed_method = "distance", h = 0.1,
                            expand_pixels = 0)
-#> ℹ Generated 10 seeds via "h_minima".
+#> ℹ Generated 10 seeds via "distance".
 #> ✔ Watershed segmented 10 objects.
 ws
 #> <sg_mask>: 64 x 64, 10 cells
@@ -188,6 +189,90 @@ sg_evaluate_segmentation(ws, reference,
 #> 
 #> ────────────────────────────────────────────────────────────────────────────────
 ```
+
+## Test a missed strip and a stale review
+
+A high overlap score can hide an unobserved part of the image. Suppose a
+scan loses the left quarter of its columns. Evaluate the same prediction
+on the remaining footprint and report its denominator alongside Dice.
+The hand calculation below counts foreground pixels only where both
+images are available.
+
+``` r
+
+check_mask <- function(...) {
+  if (!all(...)) {
+    cli::cli_abort("The mask audit failed.", class = "mask_example_error")
+  }
+}
+truth <- reference$labels > 0L
+prediction <- otsu$labels > 0L
+usable <- col(truth) > floor(ncol(truth) / 4)
+observed <- sg_evaluate_segmentation(otsu, reference, valid = usable,
+                                     metrics = "dice")
+#> ✔ Computed 1 segmentation metric.
+manual <- 2 * sum(truth & prediction & usable) /
+  (sum(truth & usable) + sum(prediction & usable))
+check_mask(
+  abs(observed$value - manual) < 1e-12,
+  attr(observed, "support")$excluded == sum(!usable)
+)
+data.frame(
+  footprint = c("Full image", "Observed columns"),
+  pixels = c(length(usable), sum(usable)),
+  dice = c(metrics$value[metrics$metric == "dice"], observed$value)
+)
+#>          footprint pixels      dice
+#> 1       Full image   4096 0.9690367
+#> 2 Observed columns   3072 0.9689858
+```
+
+``` r
+
+local({
+  state <- 1L * truth + 2L * prediction
+  state[!usable] <- 4L
+  colours <- c("#f1f5fa", "#cb5a2c", "#1565c0", "#00796b", "#9aa9b8")
+  old <- par(mar = c(3, 0, 0, 0), bg = "white")
+  on.exit(par(old))
+  image(t(state[nrow(state):1, ]), zlim = c(0, 4), col = colours,
+        axes = FALSE, asp = (nrow(state) - 1) / (ncol(state) - 1))
+  legend("bottom", inset = -0.15, xpd = NA, horiz = TRUE, bty = "n",
+         fill = colours[2:5], border = NA, cex = 0.8,
+         legend = c("Missed", "Extra", "Shared", "Unknown"))
+})
+```
+
+![A grey unobserved strip borders a map of overlapping foreground with
+separate colours for missed and extra
+pixels.](segmantR_files/figure-html/disagreement-1.png)
+
+The same predicted objects can yield different scores when coverage
+changes.
+
+Keep a candidate staged while inspecting it. Here a deliberate label
+change simulates an intervening edit. The original revision can no
+longer authorise a review.
+
+``` r
+
+staged <- sg_stage_mask(otsu, source = "synthetic threshold")
+inspected <- sg_mask_revision(staged)
+changed <- staged
+changed$labels[which(prediction)[1]] <- 0L
+conflict <- tryCatch(
+  sg_review_mask(changed, expected_revision = inspected),
+  sg_conflict_error = identity
+)
+check_mask(
+  identical(conflict$code, "REVISION_CONFLICT"),
+  sg_mask_status(staged)$status == "staged"
+)
+```
+
+Review the new boundaries before recording a decision. Scores on this
+fixture assess the implementation. They cannot establish accuracy on a
+different tissue, acquisition protocol or instrument.
 
 ## Clean up and export
 

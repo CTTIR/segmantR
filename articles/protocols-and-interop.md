@@ -129,6 +129,7 @@ value semantics are declared, never inferred.
 
 ``` r
 
+set.seed(124)
 cube <- array(runif(32 * 32 * 3), dim = c(32, 32, 3))
 hsi <- new_sg_image(cube, channels = c("b460", "b550", "b650"),
                     bands = data.frame(wavelength_nm = c(460, 550, 650)),
@@ -142,6 +143,128 @@ nd$provenance$band_selection[c("operation", "wavelength_nm")]
 #> $wavelength_nm
 #> [1] 650 550
 ```
+
+### Carry a spectral crop through a video gap
+
+A single TIVITA acquisition and a Cubert recording can both supply a
+bounded block via
+[`hv_read_block()`](https://cttir.github.io/hypervideoR/reference/hv_open.html).
+Use
+[`sg_from_hsi_block()`](https://cttir.github.io/segmantR/reference/sg_from_hsi_block.md)
+on the checked result. With a recorded observation digest, the complete
+block is verified by hypervideoR before extracting a slot. Keep that
+package current. This exercise builds a small synthetic block in the
+same row, column, band, slot order. Its two stored planes correspond to
+original slots 8 and 14. They have no measured time interval or
+calibrated wavelength axis.
+
+``` r
+
+check_hsi <- function(...) {
+  if (!all(...)) {
+    cli::cli_abort("The spectral handoff changed.", class = "hsi_example_error")
+  }
+}
+d <- c(36L, 54L, 2L, 2L)
+signal <- array(0, d)
+x <- col(signal[, , 1, 1])
+y <- row(signal[, , 1, 1])
+spot <- function(cx, cy) exp(-((x - cx)^2 + (y - cy)^2) / 42)
+signal[, , 1, 1] <- spot(12, 14)
+signal[, , 1, 2] <- spot(16, 15) + spot(40, 23)
+signal[, , 2, 2] <- 1 - signal[, , 1, 2]
+valid <- array(TRUE, d)
+valid[, 26:28, 2, 2] <- NA
+valid[10:12, 14:17, 1, 2] <- FALSE
+block <- list(
+  values = signal, valid = valid,
+  spatial = array(TRUE, d[c(1, 2, 4)]), band_valid = matrix(TRUE, 2, 2),
+  frames = data.frame(frame_id = c("scene-8", "scene-14"), slot = c(8L, 14L)),
+  bands = data.frame(native_index = c(12L, 34L), wavelength = NA_real_),
+  geometry = list(origin = c(30, 50), transform = diag(3)),
+  quantity = list(domain = "unknown", unit = "native", applied = FALSE),
+  provenance = list(source_sha256 = digest::digest(signal, algo = "sha256"),
+                    product = "synthetic", interpretation = "demo-grid")
+)
+frame <- sg_from_hsi_block(block, slot_id = 14)
+check_hsi(frame$plane$t == 13L, identical(frame$pixels, signal[, , , 2]))
+```
+
+The membrane surface uses the second band. Its unknown stripe must block
+both flooding and expansion. The small exclusion in the first band
+remains unavailable as well. A label of zero on either region does not
+establish known background.
+
+``` r
+
+candidate_hsi <- sg_segment_watershed(
+  frame, channel = 1L, membrane_channel = 2L, seed_method = "distance",
+  h = 0.3, expand_pixels = 2L
+)
+#> ℹ Generated 2 seeds via "distance".
+#> ✔ Watershed segmented 2 objects.
+proposal <- sg_instance_proposals(candidate_hsi, frame, slot = 14L)
+check_hsi(
+  proposal$status == "staged",
+  sum(is.na(proposal$support)) == 108L,
+  sum(!proposal$support, na.rm = TRUE) == 12L,
+  all(proposal$labels[!proposal$valid] == 0L)
+)
+proposal$instances
+#>   local_id clipped confidence
+#> 1        1   FALSE         NA
+#> 2        2   FALSE         NA
+```
+
+``` r
+
+local({
+  old <- par(mfrow = c(1, 2), mar = c(0, 0.3, 2, 0.3), bg = "white")
+  on.exit(par(old))
+  draw <- function(a, colours, title) {
+    image(t(a[nrow(a):1, ]), col = colours, axes = FALSE,
+          asp = (nrow(a) - 1) / (ncol(a) - 1), main = title,
+          col.main = "#173451", cex.main = 0.95)
+  }
+  draw(frame$pixels[, , 1], hcl.colors(128, "Viridis"), "Slot 14, band 12")
+  state <- 1L * (proposal$labels > 0L)
+  state[!proposal$valid] <- 2L
+  state[is.na(proposal$support)] <- 3L
+  draw(state, c("#edf6fc", "#1565c0", "#ee9a36", "#9aa9b8"),
+       "Candidate and support")
+})
+```
+
+![Two synthetic spots appear beside a map of staged objects with an
+orange excluded patch and a grey unknown
+stripe.](protocols-and-interop_files/figure-html/inspect-support-1.png)
+
+Blue marks supported objects. Orange marks exclusions and grey marks
+unknown support.
+
+### Test a rejected handoff
+
+The same local instance number can recur in other recordings. Keep the
+source, original slot and transform with the proposal. Changing even one
+of those inputs means the candidate needs a new check.
+
+``` r
+
+different <- block
+different$provenance$source_sha256 <- strrep("f", 64)
+other <- sg_from_hsi_block(different, slot_id = 14)
+refused <- function(expr) inherits(tryCatch(expr, error = identity), "error")
+check_hsi(
+  refused(sg_instance_proposals(candidate_hsi, other)),
+  refused(sg_instance_proposals(candidate_hsi, frame, slot = 8L)),
+  refused(sg_from_hsi_block(block, slot_id = 9L))
+)
+```
+
+A staged object is a candidate for this frame only. Establish tracking,
+registration and reviewer approval separately. Keep the original frame
+flags and support alongside it. Existing masks without the new input
+digest need fresh segmentation before a spectral handoff.
 
 Optional DNN protocols check their backend when they run and never fall
 back to another method:
@@ -168,7 +291,7 @@ list.files(dest)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson"
 bundle$bundle_digest
-#> [1] "sha256:6290a624370caf8f2bd53a710620f89eb5d75abfb2ee1b7499245f4dbd789008"
+#> [1] "sha256:19b3890489256f7b1bac2afe73a5a91c15f90334140ac7344f44dc4f720e732f"
 ```
 
 Imports verify integrity, schema, dtype, orientation, plane, legend and

@@ -50,8 +50,8 @@ mask when available.
 
 | Guide | What you will learn |
 |----|----|
-| [First segmentation](https://github.com/CTTIR/segmantR/blob/main/vignettes/segmantR.Rmd) | Compare a candidate with a synthetic reference and review it in Shiny. |
-| [Protocols and exchange](https://github.com/CTTIR/segmantR/blob/main/vignettes/protocols-and-interop.Rmd) | Record a run, verify a bundle and group training data by subject. |
+| [First segmentation](https://github.com/CTTIR/segmantR/blob/main/vignettes/segmantR.Rmd) | Check overlap under partial coverage and catch edits made during review. |
+| [Protocols and exchange](https://github.com/CTTIR/segmantR/blob/main/vignettes/protocols-and-interop.Rmd) | Carry a spectral frame through watershed segmentation, inspect exclusions and verify a bundle. |
 | [Video workflows](https://github.com/CTTIR/hypervideoR/blob/main/vignettes/hypervideoR.Rmd) | Keep original slots, validity and timing with image windows. |
 
 For a TIVITA scan or a Cubert frame,

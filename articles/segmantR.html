@@ -157,13 +157,15 @@ pixels.</p>
 <span><span class="va">otsu</span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB;">&lt;sg_mask&gt;</span>: 64 x 64, 8 cells</span></span>
 <span><span class="co">#&gt; Method: threshold:otsu</span></span></code></pre></div>
-<p>Touching nuclei merge under a global threshold. A watershed seeded at
-the intensity peaks (<code>seed_method = "h_minima"</code>, with
-<code>h</code> as the minimum peak height) separates some of them:</p>
+<p>Touching nuclei merge under a global threshold. Try a watershed
+seeded from the distance transform of the foreground. In the current R
+backend, <code>h</code> selects a fraction of the largest foreground
+distance. The <code>"distance"</code> and <code>"h_minima"</code>
+options use the same seed rule.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ws</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_segment_watershed.html">sg_segment_watershed</a></span><span class="op">(</span><span class="va">img</span>, seed_method <span class="op">=</span> <span class="st">"h_minima"</span>, h <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<code class="sourceCode R"><span><span class="va">ws</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_segment_watershed.html">sg_segment_watershed</a></span><span class="op">(</span><span class="va">img</span>, seed_method <span class="op">=</span> <span class="st">"distance"</span>, h <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>                           expand_pixels <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Generated 10 seeds via <span style="color: #0000BB;">"h_minima"</span>.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Generated 10 seeds via <span style="color: #0000BB;">"distance"</span>.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Watershed segmented 10 objects.</span></span>
 <span><span class="va">ws</span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB;">&lt;sg_mask&gt;</span>: 64 x 64, 10 cells</span></span>
@@ -244,12 +246,85 @@ same way:</p>
 <span><span class="co">#&gt; ────────────────────────────────────────────────────────────────────────────────</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="test-a-missed-strip-and-a-stale-review">Test a missed strip and a stale review<a class="anchor" aria-label="anchor" href="#test-a-missed-strip-and-a-stale-review"></a>
+</h2>
+<p>A high overlap score can hide an unobserved part of the image.
+Suppose a scan loses the left quarter of its columns. Evaluate the same
+prediction on the remaining footprint and report its denominator
+alongside Dice. The hand calculation below counts foreground pixels only
+where both images are available.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">check_mask</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/all.html" class="external-link">all</a></span><span class="op">(</span><span class="va">...</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu">cli</span><span class="fu">::</span><span class="fu"><a href="https://cli.r-lib.org/reference/cli_abort.html" class="external-link">cli_abort</a></span><span class="op">(</span><span class="st">"The mask audit failed."</span>, class <span class="op">=</span> <span class="st">"mask_example_error"</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">truth</span> <span class="op">&lt;-</span> <span class="va">reference</span><span class="op">$</span><span class="va">labels</span> <span class="op">&gt;</span> <span class="fl">0L</span></span>
+<span><span class="va">prediction</span> <span class="op">&lt;-</span> <span class="va">otsu</span><span class="op">$</span><span class="va">labels</span> <span class="op">&gt;</span> <span class="fl">0L</span></span>
+<span><span class="va">usable</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/col.html" class="external-link">col</a></span><span class="op">(</span><span class="va">truth</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">truth</span><span class="op">)</span> <span class="op">/</span> <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="va">observed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_evaluate_segmentation.html">sg_evaluate_segmentation</a></span><span class="op">(</span><span class="va">otsu</span>, <span class="va">reference</span>, valid <span class="op">=</span> <span class="va">usable</span>,</span>
+<span>                                     metrics <span class="op">=</span> <span class="st">"dice"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Computed 1 segmentation metric.</span></span>
+<span><span class="va">manual</span> <span class="op">&lt;-</span> <span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">truth</span> <span class="op">&amp;</span> <span class="va">prediction</span> <span class="op">&amp;</span> <span class="va">usable</span><span class="op">)</span> <span class="op">/</span></span>
+<span>  <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">truth</span> <span class="op">&amp;</span> <span class="va">usable</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">prediction</span> <span class="op">&amp;</span> <span class="va">usable</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">check_mask</span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">observed</span><span class="op">$</span><span class="va">value</span> <span class="op">-</span> <span class="va">manual</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-12</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">observed</span>, <span class="st">"support"</span><span class="op">)</span><span class="op">$</span><span class="va">excluded</span> <span class="op">==</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="op">!</span><span class="va">usable</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  footprint <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Full image"</span>, <span class="st">"Observed columns"</span><span class="op">)</span>,</span>
+<span>  pixels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">usable</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">usable</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  dice <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">metrics</span><span class="op">$</span><span class="va">value</span><span class="op">[</span><span class="va">metrics</span><span class="op">$</span><span class="va">metric</span> <span class="op">==</span> <span class="st">"dice"</span><span class="op">]</span>, <span class="va">observed</span><span class="op">$</span><span class="va">value</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt;          footprint pixels      dice</span></span>
+<span><span class="co">#&gt; 1       Full image   4096 0.9690367</span></span>
+<span><span class="co">#&gt; 2 Observed columns   3072 0.9689858</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/eval.html" class="external-link">local</a></span><span class="op">(</span><span class="op">{</span></span>
+<span>  <span class="va">state</span> <span class="op">&lt;-</span> <span class="fl">1L</span> <span class="op">*</span> <span class="va">truth</span> <span class="op">+</span> <span class="fl">2L</span> <span class="op">*</span> <span class="va">prediction</span></span>
+<span>  <span class="va">state</span><span class="op">[</span><span class="op">!</span><span class="va">usable</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">4L</span></span>
+<span>  <span class="va">colours</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#f1f5fa"</span>, <span class="st">"#cb5a2c"</span>, <span class="st">"#1565c0"</span>, <span class="st">"#00796b"</span>, <span class="st">"#9aa9b8"</span><span class="op">)</span></span>
+<span>  <span class="va">old</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span>, bg <span class="op">=</span> <span class="st">"white"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span><span class="va">old</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/image.html" class="external-link">image</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">state</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">:</span><span class="fl">1</span>, <span class="op">]</span><span class="op">)</span>, zlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">4</span><span class="op">)</span>, col <span class="op">=</span> <span class="va">colours</span>,</span>
+<span>        axes <span class="op">=</span> <span class="cn">FALSE</span>, asp <span class="op">=</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"bottom"</span>, inset <span class="op">=</span> <span class="op">-</span><span class="fl">0.15</span>, xpd <span class="op">=</span> <span class="cn">NA</span>, horiz <span class="op">=</span> <span class="cn">TRUE</span>, bty <span class="op">=</span> <span class="st">"n"</span>,</span>
+<span>         fill <span class="op">=</span> <span class="va">colours</span><span class="op">[</span><span class="fl">2</span><span class="op">:</span><span class="fl">5</span><span class="op">]</span>, border <span class="op">=</span> <span class="cn">NA</span>, cex <span class="op">=</span> <span class="fl">0.8</span>,</span>
+<span>         legend <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Missed"</span>, <span class="st">"Extra"</span>, <span class="st">"Shared"</span>, <span class="st">"Unknown"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
+<div class="figure" style="text-align: center">
+<img src="segmantR_files/figure-html/disagreement-1.png" class="r-plt" alt="A grey unobserved strip borders a map of overlapping foreground with separate colours for missed and extra pixels." width="80%"><p class="caption">
+The same predicted objects can yield different scores when coverage
+changes.
+</p>
+</div>
+<p>Keep a candidate staged while inspecting it. Here a deliberate label
+change simulates an intervening edit. The original revision can no
+longer authorise a review.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">staged</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_mask_review.html">sg_stage_mask</a></span><span class="op">(</span><span class="va">otsu</span>, source <span class="op">=</span> <span class="st">"synthetic threshold"</span><span class="op">)</span></span>
+<span><span class="va">inspected</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_mask_revision.html">sg_mask_revision</a></span><span class="op">(</span><span class="va">staged</span><span class="op">)</span></span>
+<span><span class="va">changed</span> <span class="op">&lt;-</span> <span class="va">staged</span></span>
+<span><span class="va">changed</span><span class="op">$</span><span class="va">labels</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">prediction</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">0L</span></span>
+<span><span class="va">conflict</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/sg_mask_review.html">sg_review_mask</a></span><span class="op">(</span><span class="va">changed</span>, expected_revision <span class="op">=</span> <span class="va">inspected</span><span class="op">)</span>,</span>
+<span>  sg_conflict_error <span class="op">=</span> <span class="va">identity</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu">check_mask</span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">conflict</span><span class="op">$</span><span class="va">code</span>, <span class="st">"REVISION_CONFLICT"</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="../reference/sg_mask_status.html">sg_mask_status</a></span><span class="op">(</span><span class="va">staged</span><span class="op">)</span><span class="op">$</span><span class="va">status</span> <span class="op">==</span> <span class="st">"staged"</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Review the new boundaries before recording a decision. Scores on this
+fixture assess the implementation. They cannot establish accuracy on a
+different tissue, acquisition protocol or instrument.</p>
+</div>
+<div class="section level2">
 <h2 id="clean-up-and-export">Clean up and export<a class="anchor" aria-label="anchor" href="#clean-up-and-export"></a>
 </h2>
 <p><code><a href="../reference/sg_filter_cells.html">sg_filter_cells()</a></code> removes implausible objects, and
 <code><a href="../reference/sg_export_mask.html">sg_export_mask()</a></code> writes a mask as a label image (TIFF,
 PNG), as polygons (GeoJSON, QuPath) or as a table (CSV).</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">kept</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_filter_cells.html">sg_filter_cells</a></span><span class="op">(</span><span class="va">otsu</span>, min_area <span class="op">=</span> <span class="fl">20</span>, max_area <span class="op">=</span> <span class="fl">400</span>,</span>
 <span>                        min_circularity <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Kept 7 of 8 cells.</span></span>
@@ -264,7 +339,7 @@ PNG), as polygons (GeoJSON, QuPath) or as a table (CSV).</p>
 <p>Build an app with the synthetic image above. To draw cell boundaries,
 install <code>htmlwidgets</code> and <code>magick</code>. The protocol
 and overlay work without the canvas.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">app</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_app.html">sg_app</a></span><span class="op">(</span><span class="va">img</span>, state <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>protocol <span class="op">=</span> <span class="st">"threshold.otsu.v1"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/interactive.html" class="external-link">interactive</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/runApp.html" class="external-link">runApp</a></span><span class="op">(</span><span class="va">app</span><span class="op">)</span></span></code></pre></div>
 <ol style="list-style-type: decimal">

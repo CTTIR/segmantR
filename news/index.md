@@ -2,6 +2,17 @@
 
 ## segmantR (development version)
 
+- [`sg_from_hsi_block()`](https://cttir.github.io/segmantR/reference/sg_from_hsi_block.md)
+  verifies a supplied hypervideoR observation receipt before selecting
+  channels or slots. Existing blocks without the field continue to use
+  their existing checks.
+- Spectral watershed segmentation now excludes unsupported samples
+  during seed selection, flooding and expansion, including the membrane
+  channel. Threshold and watershed proposals check an input digest
+  before handoff. Recompute older spectral proposals to acquire this
+  binding.
+- Both guides now demonstrate support, revision checks and the limits of
+  a single-frame result.
 - The app displays mask overlays beside the correction canvas on wide
   screens. Review and export follow the inspection area on smaller
   screens. The measurements table scrolls within its panel.

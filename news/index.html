@@ -53,7 +53,11 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="segmantr-development-version">segmantR (development version)<a class="anchor" aria-label="anchor" href="#segmantr-development-version"></a></h2>
-<ul><li>The app displays mask overlays beside the correction canvas on wide screens. Review and export follow the inspection area on smaller screens. The measurements table scrolls within its panel.</li>
+<ul><li>
+<code><a href="../reference/sg_from_hsi_block.html">sg_from_hsi_block()</a></code> verifies a supplied hypervideoR observation receipt before selecting channels or slots. Existing blocks without the field continue to use their existing checks.</li>
+<li>Spectral watershed segmentation now excludes unsupported samples during seed selection, flooding and expansion, including the membrane channel. Threshold and watershed proposals check an input digest before handoff. Recompute older spectral proposals to acquire this binding.</li>
+<li>Both guides now demonstrate support, revision checks and the limits of a single-frame result.</li>
+<li>The app displays mask overlays beside the correction canvas on wide screens. Review and export follow the inspection area on smaller screens. The measurements table scrolls within its panel.</li>
 <li>The quickstart and introductory guide show candidate review using a synthetic fluorescence image.</li>
 </ul></div>
     <div class="section level2">
