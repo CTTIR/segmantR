@@ -182,6 +182,10 @@ Create, read and inspect images, and synthetic example data.
   : Read many square fields, for example cell galleries
 - [`sg_read_envi()`](https://cttir.github.io/segmantR/reference/sg_read_envi.md)
   : Read an ENVI cube window into an sg_image
+- [`sg_from_hsi_block()`](https://cttir.github.io/segmantR/reference/sg_from_hsi_block.md)
+  [`sg_instance_proposals()`](https://cttir.github.io/segmantR/reference/sg_from_hsi_block.md)
+  : Exchange a bounded spectral plane and its per-frame instance
+  proposals
 - [`sg_envi_info()`](https://cttir.github.io/segmantR/reference/sg_envi_info.md)
   : Read and validate an ENVI header without reading pixel data
 - [`sg_image_channels()`](https://cttir.github.io/segmantR/reference/sg_image_channels.md)

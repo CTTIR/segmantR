@@ -10,7 +10,8 @@ sg_evaluate_segmentation(
   predicted,
   ground_truth,
   metrics = c("dice", "jaccard", "aji", "panoptic_quality", "ap50", "ap75",
-    "f1_detection")
+    "f1_detection"),
+  valid = NULL
 )
 ```
 
@@ -29,6 +30,13 @@ sg_evaluate_segmentation(
   Character vector of metrics to compute. One or more of `"dice"`,
   `"jaccard"`, `"aji"`, `"panoptic_quality"`, `"ap50"`, `"ap75"`,
   `"f1_detection"`. Default is all.
+
+- valid:
+
+  Optional logical evaluation support. Missing and false entries are
+  excluded along with exclusions attached to either mask. All-excluded
+  input is rejected. The support attribute records coverage and empty
+  strata.
 
 ## Value
 

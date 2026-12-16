@@ -72,7 +72,9 @@ and refuse images whose `value_semantics` is `"unknown"` for `ratio` and
 `normalized_difference`, because such ratios are only interpretable for
 a declared value scale. Non-finite results (division by zero) are
 replaced by the smallest finite result and counted in
-`provenance$band_selection$non_finite_replaced`.
+`provenance$band_selection$non_finite_replaced`. The support mask
+excludes these replacements. Checked block images expose missing results
+as NA and retain a location-specific exclusion mask.
 
 ## Examples
 

@@ -65,7 +65,8 @@ mask against a ground truth mask.</p>
 <span>  <span class="va">predicted</span>,</span>
 <span>  <span class="va">ground_truth</span>,</span>
 <span>  metrics <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dice"</span>, <span class="st">"jaccard"</span>, <span class="st">"aji"</span>, <span class="st">"panoptic_quality"</span>, <span class="st">"ap50"</span>, <span class="st">"ap75"</span>,</span>
-<span>    <span class="st">"f1_detection"</span><span class="op">)</span></span>
+<span>    <span class="st">"f1_detection"</span><span class="op">)</span>,</span>
+<span>  valid <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -85,6 +86,12 @@ mask against a ground truth mask.</p>
 <dd><p>Character vector of metrics to compute. One or more of
 <code>"dice"</code>, <code>"jaccard"</code>, <code>"aji"</code>, <code>"panoptic_quality"</code>, <code>"ap50"</code>,
 <code>"ap75"</code>, <code>"f1_detection"</code>. Default is all.</p></dd>
+
+
+<dt id="arg-valid">valid<a class="anchor" aria-label="anchor" href="#arg-valid"></a></dt>
+<dd><p>Optional logical evaluation support. Missing and false entries
+are excluded along with exclusions attached to either mask. All-excluded
+input is rejected. The support attribute records coverage and empty strata.</p></dd>
 
 </dl></div>
     <div class="section level2">

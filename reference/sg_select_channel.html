@@ -138,7 +138,9 @@ or <code><a href="sg_read_envi.html">sg_read_envi()</a></code>) and refuse image
 <code>"unknown"</code> for <code>ratio</code> and <code>normalized_difference</code>, because such ratios
 are only interpretable for a declared value scale. Non-finite results
 (division by zero) are replaced by the smallest finite result and counted
-in <code>provenance$band_selection$non_finite_replaced</code>.</p>
+in <code>provenance$band_selection$non_finite_replaced</code>. The support mask
+excludes these replacements. Checked block images expose missing results
+as NA and retain a location-specific exclusion mask.</p>
     </div>
 
     <div class="section level2">
