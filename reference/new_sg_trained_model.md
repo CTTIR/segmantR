@@ -86,8 +86,8 @@ print(mdl)
 #> <sg_trained_model>
 #> Backend: cellpose
 #> Base model: cyto3
-#> Model path: /tmp/RtmpGwd98s/model229a765b62a/cellpose_weights
+#> Model path: /tmp/RtmpqVCTyu/model1f1126cbee8f/cellpose_weights
 #> Epochs: 100
 #> Final loss: 0.05
-#> Created: 2026-12-16 21:30:55
+#> Created: 2026-12-16 22:35:16
 ```
