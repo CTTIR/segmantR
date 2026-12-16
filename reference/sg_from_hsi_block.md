@@ -45,5 +45,7 @@ sg_instance_proposals(mask, image, slot = NULL)
 ## Value
 
 An sg_image or a portable proposal list containing the original instance
-labels, usable support, clipping, frame identity and revision. The
-proposal represents a suggestion for separate review.
+labels, usable support, clipping, frame identity and revision. Proposals
+carry source provenance, quantity, tri-state `support` and a binary
+`valid` mask that excludes unknowns. Native support allows descriptive
+segmentation only. Review each proposal separately.
