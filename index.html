@@ -88,6 +88,7 @@
 <!-- badges: start -->
 
 <p>Zenodo DOI reserved for the release: <code>10.5281/zenodo.21889962</code> (not yet published).</p>
+<p><a href="https://cttir.github.io/website/" class="external-link">CTTIR</a> · <a href="https://cttir.github.io/website/projects/hsi-tissue-characterization/" class="external-link">Hyperspectral imaging</a> · <a href="https://github.com/CTTIR/hyperloom" class="external-link">hyperloom</a></p>
 <p>segmantR segments microscopy images, records reproducible segmentation protocols, and exchanges masks and measurements with downstream tools. The core threshold and watershed workflows use R; optional external engines require their own runtimes and model validation.</p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
@@ -97,6 +98,47 @@
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
 <span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"CTTIR/segmantR"</span><span class="op">)</span></span></code></pre></div>
 <p>See the declared R and package requirements in <a href="https://github.com/CTTIR/segmantR/blob/main/DESCRIPTION" class="external-link">DESCRIPTION</a>. Installing the R package does not install Python engines or download models.</p>
+</div>
+<div class="section level2">
+<h2 id="quickstart">Quickstart<a class="anchor" aria-label="anchor" href="#quickstart"></a>
+</h2>
+<p>Run a threshold protocol on synthetic fluorescence nuclei. Compare the outlines with the image before deciding whether to keep the mask.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/CTTIR/segmantR" class="external-link">segmantR</a></span><span class="op">)</span></span>
+<span><span class="va">img</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_example_image.html">sg_example_image</a></span><span class="op">(</span><span class="st">"fluorescence_nuclei"</span><span class="op">)</span></span>
+<span><span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_protocol_run.html">sg_protocol_run</a></span><span class="op">(</span><span class="va">img</span>, <span class="st">"threshold.otsu.v1"</span>, min_area <span class="op">=</span> <span class="fl">5L</span>, output <span class="op">=</span> <span class="st">"run"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/sg_plot_overlay.html">sg_plot_overlay</a></span><span class="op">(</span><span class="va">img</span>, <span class="va">run</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/interactive.html" class="external-link">interactive</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="reference/sg_run_app.html">sg_run_app</a></span><span class="op">(</span>image <span class="op">=</span> <span class="va">img</span>, mask <span class="op">=</span> <span class="va">run</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span></span></code></pre></div>
+<p>Install <code>htmlwidgets</code> and <code>magick</code> to edit boundaries on the canvas. <strong>Mark candidate as reviewed</strong> records a review. A new run creates a candidate while preserving the previous review. Export uses the reviewed mask when available.</p>
+</div>
+<div class="section level2">
+<h2 id="guides">Guides<a class="anchor" aria-label="anchor" href="#guides"></a>
+</h2>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr>
+<th>Guide</th>
+<th>What you will learn</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/CTTIR/segmantR/blob/main/vignettes/segmantR.Rmd" class="external-link">First segmentation</a></td>
+<td>Compare a candidate with a synthetic reference and review it in Shiny.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/CTTIR/segmantR/blob/main/vignettes/protocols-and-interop.Rmd" class="external-link">Protocols and exchange</a></td>
+<td>Record a run, verify a bundle and group training data by subject.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/CTTIR/hypervideoR/blob/main/vignettes/hypervideoR.Rmd" class="external-link">Video workflows</a></td>
+<td>Keep original slots, validity and timing with image windows.</td>
+</tr>
+</tbody>
+</table>
+<p>For a TIVITA scan or a Cubert frame, <code><a href="reference/sg_from_hsi_block.html">sg_from_hsi_block()</a></code> accepts one selected slot from a checked spectral block. Keep the validity mask and source grid with the result. <code><a href="reference/sg_from_hsi_block.html">sg_instance_proposals()</a></code> returns per-frame instance labels for review. Validate the method on your image type before using those labels as cell counts.</p>
 </div>
 <div class="section level2">
 <h2 id="reproducible-protocols-and-exchange">Reproducible protocols and exchange<a class="anchor" aria-label="anchor" href="#reproducible-protocols-and-exchange"></a>
@@ -112,11 +154,9 @@
 <li>
 <strong>QuPath programs</strong>: readable Groovy templates driven by <code>run.json</code> for the Script Editor and <code>QuPath script</code>, and a StarDist parameter adapter.</li>
 </ul>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/CTTIR/segmantR" class="external-link">segmantR</a></span><span class="op">)</span></span>
-<span><span class="va">img</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_example_image.html">sg_example_image</a></span><span class="op">(</span><span class="st">"fluorescence_nuclei"</span><span class="op">)</span></span>
-<span><span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_protocol_run.html">sg_protocol_run</a></span><span class="op">(</span><span class="va">img</span>, <span class="st">"threshold.otsu.v1"</span>, min_area <span class="op">=</span> <span class="fl">5L</span>, output <span class="op">=</span> <span class="st">"run"</span><span class="op">)</span></span>
-<span><span class="va">bundle</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_export_interchange.html">sg_export_interchange</a></span><span class="op">(</span><span class="va">run</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"bundle"</span><span class="op">)</span>, image <span class="op">=</span> <span class="va">img</span><span class="op">)</span></span>
+<p>Continue with the run from the quickstart to verify its exported files.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bundle</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_export_interchange.html">sg_export_interchange</a></span><span class="op">(</span><span class="va">run</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"bundle"</span><span class="op">)</span>, image <span class="op">=</span> <span class="va">img</span><span class="op">)</span></span>
 <span><span class="va">back</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_import_interchange.html">sg_import_interchange</a></span><span class="op">(</span><span class="va">bundle</span><span class="op">$</span><span class="va">path</span>, expected_digest <span class="op">=</span> <span class="va">bundle</span><span class="op">$</span><span class="va">bundle_digest</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/sg_mask_status.html">sg_mask_status</a></span><span class="op">(</span><span class="va">back</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span><span class="op">$</span><span class="va">status</span>  <span class="co"># "staged"</span></span></code></pre></div>
 <p>The core runs without Python, QuPath or EBImage; optional backends are checked when used. Current capability status:</p>
@@ -184,7 +224,7 @@
 <h2 id="histology-roi-annotations">Histology ROI annotations<a class="anchor" aria-label="anchor" href="#histology-roi-annotations"></a>
 </h2>
 <p>The <code>sg_roi_*</code> APIs represent vector annotations independently of integer instance masks and without an HSI annotation package dependency:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">frame</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_roi_frame.html">sg_roi_frame</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">80</span><span class="op">)</span>, pixel_size <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.8</span><span class="op">)</span>, pixel_unit <span class="op">=</span> <span class="st">"um"</span><span class="op">)</span></span>
 <span><span class="va">roi</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_roi_rect.html">sg_roi_rect</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">10</span>, <span class="fl">30</span>, <span class="fl">25</span>, label <span class="op">=</span> <span class="st">"tissue"</span><span class="op">)</span></span>
 <span><span class="va">layer</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_roi_layer_add.html">sg_roi_layer_add</a></span><span class="op">(</span><span class="fu"><a href="reference/sg_roi_layer.html">sg_roi_layer</a></span><span class="op">(</span><span class="st">"review"</span><span class="op">)</span>, <span class="va">roi</span><span class="op">)</span></span>

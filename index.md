@@ -3,6 +3,10 @@
 Zenodo DOI reserved for the release: `10.5281/zenodo.21889962` (not yet
 published).
 
+[CTTIR](https://cttir.github.io/website/) · [Hyperspectral
+imaging](https://cttir.github.io/website/projects/hsi-tissue-characterization/)
+· [hyperloom](https://github.com/CTTIR/hyperloom)
+
 segmantR segments microscopy images, records reproducible segmentation
 protocols, and exchanges masks and measurements with downstream tools.
 The core threshold and watershed workflows use R; optional external
@@ -22,6 +26,41 @@ See the declared R and package requirements in
 [DESCRIPTION](https://github.com/CTTIR/segmantR/blob/main/DESCRIPTION).
 Installing the R package does not install Python engines or download
 models.
+
+## Quickstart
+
+Run a threshold protocol on synthetic fluorescence nuclei. Compare the
+outlines with the image before deciding whether to keep the mask.
+
+``` r
+
+library(segmantR)
+img <- sg_example_image("fluorescence_nuclei")
+run <- sg_protocol_run(img, "threshold.otsu.v1", min_area = 5L, output = "run")
+sg_plot_overlay(img, run$mask)
+if (interactive()) sg_run_app(image = img, mask = run$mask)
+```
+
+Install `htmlwidgets` and `magick` to edit boundaries on the canvas.
+**Mark candidate as reviewed** records a review. A new run creates a
+candidate while preserving the previous review. Export uses the reviewed
+mask when available.
+
+## Guides
+
+| Guide | What you will learn |
+|----|----|
+| [First segmentation](https://github.com/CTTIR/segmantR/blob/main/vignettes/segmantR.Rmd) | Compare a candidate with a synthetic reference and review it in Shiny. |
+| [Protocols and exchange](https://github.com/CTTIR/segmantR/blob/main/vignettes/protocols-and-interop.Rmd) | Record a run, verify a bundle and group training data by subject. |
+| [Video workflows](https://github.com/CTTIR/hypervideoR/blob/main/vignettes/hypervideoR.Rmd) | Keep original slots, validity and timing with image windows. |
+
+For a TIVITA scan or a Cubert frame,
+[`sg_from_hsi_block()`](https://cttir.github.io/segmantR/reference/sg_from_hsi_block.md)
+accepts one selected slot from a checked spectral block. Keep the
+validity mask and source grid with the result.
+[`sg_instance_proposals()`](https://cttir.github.io/segmantR/reference/sg_from_hsi_block.md)
+returns per-frame instance labels for review. Validate the method on
+your image type before using those labels as cell counts.
 
 ## Reproducible protocols and exchange
 
@@ -49,11 +88,10 @@ provides:
   for the Script Editor and `QuPath script`, and a StarDist parameter
   adapter.
 
+Continue with the run from the quickstart to verify its exported files.
+
 ``` r
 
-library(segmantR)
-img <- sg_example_image("fluorescence_nuclei")
-run <- sg_protocol_run(img, "threshold.otsu.v1", min_area = 5L, output = "run")
 bundle <- sg_export_interchange(run, tempfile("bundle"), image = img)
 back <- sg_import_interchange(bundle$path, expected_digest = bundle$bundle_digest)
 sg_mask_status(back$mask)$status  # "staged"

@@ -3,6 +3,10 @@
 ![segmantR logo](figures/logo.svg)![segmantR
 logo](figures/logo-dark.svg)
 
+**CTTIR · Hyperspectral imaging** ·
+[segmantR](https://github.com/CTTIR/segmantR) ·
+[Suite](https://github.com/CTTIR/hyperloom)
+
 ``` r
 
 library(segmantR)
@@ -164,7 +168,7 @@ list.files(dest)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson"
 bundle$bundle_digest
-#> [1] "sha256:0ae628fe769d9803cdced62486263279247e15de5fe03f3099633f65bf792599"
+#> [1] "sha256:a4a3e36068129aa4cbaa59b495bbd6cd7d152a957528e7a5fd1c8107216fe96e"
 ```
 
 Imports verify integrity, schema, dtype, orientation, plane, legend and

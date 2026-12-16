@@ -52,6 +52,11 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="segmantr-development-version">segmantR (development version)<a class="anchor" aria-label="anchor" href="#segmantr-development-version"></a></h2>
+<ul><li>The app displays mask overlays beside the correction canvas on wide screens. Review and export follow the inspection area on smaller screens. The measurements table scrolls within its panel.</li>
+<li>The quickstart and introductory guide show candidate review using a synthetic fluorescence image.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="segmantr-030">segmantR 0.3.0<a class="anchor" aria-label="anchor" href="#segmantr-030"></a></h2>
 <ul><li><p>The cell annotation canvas of the app works after a protocol run on an image without a declared <code>id</code>, such as the built-in examples. The run binds its mask to the content hash of the image, which <code><a href="../reference/sg_canvas.html">sg_canvas()</a></code> did not accept as the same image, so the canvas showed “Canvas image and mask must have matching dimensions, identity, origin and plane” after every run.</p></li>
 <li><p><code><a href="../reference/sg_plot_overlay.html">sg_plot_overlay()</a></code> draws cell outlines along the pixel edges of each cell. It used to draw every boundary pixel as a hollow square, which looked like a grid on small images and covered the cells on large ones. <code>fill_alpha</code> now fills the whole cell region, as documented, instead of only the boundary pixels. A <code>channel</code> that does not exist and a <code>mask</code> whose size differs from the image are errors instead of a failed subscript or a misplaced overlay.</p></li>

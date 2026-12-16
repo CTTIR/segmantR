@@ -110,6 +110,7 @@
 <p><img class="cttir-vignette-logo-light" src="figures/logo.svg" alt="segmantR logo" width="120" height="139"><img class="cttir-vignette-logo-dark" src="figures/logo-dark.svg" alt="segmantR logo" width="120" height="139"></p>
 </div>
 <!-- cttir-vignette-logo: end -->
+<p><strong>CTTIR · Hyperspectral imaging</strong> · <a href="https://github.com/CTTIR/segmantR" class="external-link">segmantR</a> · <a href="https://github.com/CTTIR/hyperloom" class="external-link">Suite</a></p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/CTTIR/segmantR" class="external-link">segmantR</a></span><span class="op">)</span></span>
 <span><span class="co">#&gt; segmantR v0.3.0 -- Cell Segmentation with Human-in-the-Loop</span></span>
@@ -256,6 +257,33 @@ PNG), as polygons (GeoJSON, QuPath) or as a table (CSV).</p>
 <span><span class="va">kept</span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB;">&lt;sg_mask&gt;</span>: 64 x 64, 7 cells</span></span>
 <span><span class="co">#&gt; Method: threshold:otsu</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="review-a-candidate-in-shiny">Review a candidate in Shiny<a class="anchor" aria-label="anchor" href="#review-a-candidate-in-shiny"></a>
+</h2>
+<p>Build an app with the synthetic image above. To draw cell boundaries,
+install <code>htmlwidgets</code> and <code>magick</code>. The protocol
+and overlay work without the canvas.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">app</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_app.html">sg_app</a></span><span class="op">(</span><span class="va">img</span>, state <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>protocol <span class="op">=</span> <span class="st">"threshold.otsu.v1"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/interactive.html" class="external-link">interactive</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/runApp.html" class="external-link">runApp</a></span><span class="op">(</span><span class="va">app</span><span class="op">)</span></span></code></pre></div>
+<ol style="list-style-type: decimal">
+<li>Choose <strong>Run protocol</strong>. Compare the magenta outlines
+in <strong>Mask overlay</strong> with the image. A bright pair may have
+merged into a single object.</li>
+<li>In <strong>Cell boundaries</strong>, choose <strong>Edit</strong> or
+<strong>Erase</strong> to correct a boundary. The measurements table
+shows the latest protocol run. Recompute measurements after manual
+changes before using them in an analysis.</li>
+<li>Choose <strong>Mark candidate as reviewed</strong> only after
+inspecting the mask. A later run leaves the reviewed mask in place until
+you explicitly replace it. <strong>Discard candidate</strong> keeps the
+previous review.</li>
+<li>
+<strong>Export interchange bundle</strong> uses the reviewed
+revision when available. If a candidate is the only mask, the export
+retains its provisional status.</li>
+</ol>
 </div>
 <div class="section level2">
 <h2 id="where-next">Where next<a class="anchor" aria-label="anchor" href="#where-next"></a>

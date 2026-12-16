@@ -3,6 +3,10 @@
 ![segmantR logo](figures/logo.svg)![segmantR
 logo](figures/logo-dark.svg)
 
+**CTTIR · Hyperspectral imaging** ·
+[segmantR](https://github.com/CTTIR/segmantR) ·
+[Suite](https://github.com/CTTIR/hyperloom)
+
 ``` r
 
 library(segmantR)
@@ -203,6 +207,33 @@ kept
 #> <sg_mask>: 64 x 64, 7 cells
 #> Method: threshold:otsu
 ```
+
+## Review a candidate in Shiny
+
+Build an app with the synthetic image above. To draw cell boundaries,
+install `htmlwidgets` and `magick`. The protocol and overlay work
+without the canvas.
+
+``` r
+
+app <- sg_app(img, state = list(protocol = "threshold.otsu.v1"))
+if (interactive()) shiny::runApp(app)
+```
+
+1.  Choose **Run protocol**. Compare the magenta outlines in **Mask
+    overlay** with the image. A bright pair may have merged into a
+    single object.
+2.  In **Cell boundaries**, choose **Edit** or **Erase** to correct a
+    boundary. The measurements table shows the latest protocol run.
+    Recompute measurements after manual changes before using them in an
+    analysis.
+3.  Choose **Mark candidate as reviewed** only after inspecting the
+    mask. A later run leaves the reviewed mask in place until you
+    explicitly replace it. **Discard candidate** keeps the previous
+    review.
+4.  **Export interchange bundle** uses the reviewed revision when
+    available. If a candidate is the only mask, the export retains its
+    provisional status.
 
 ## Where next
 
