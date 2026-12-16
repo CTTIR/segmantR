@@ -45,3 +45,50 @@ test_that("excluded samples never contribute to proposals or scores", {
   ev <- suppressMessages(sg_evaluate_segmentation(mask,mask))
   expect_equal(attr(ev,"support")$excluded,2)
 })
+
+
+native_fixture <- function(b) {
+  b$provenance$policy <- "native"
+  b$provenance$support <- list(scope = "native", calibrated = FALSE,
+                               rule = "native-v1")
+  b$frames$support_scope <- "native"
+  b$quantity <- list(domain = "unknown", unit = "native", gain = NA_real_,
+                     offset = NA_real_, applied = FALSE)
+  f <- b$frames
+  b$provenance$support_digest <- digest::digest(list(
+    b$provenance$product, f$support_reason, f$frame_flags, f$slot, f$time,
+    b$quality, b$valid, b$spatial, b$band_valid
+  ), algo = "sha256", serializeVersion = 2L)
+  b
+}
+
+test_that("native support permits descriptive proposals without physical ratios", {
+  b <- spectral_fixture()
+  b$frames$frame_flags <- c(0L, 80L)
+  b$frames$support_scope <- "native"
+  b$frames$support_reason <- "conditional"
+  b$provenance$policy <- "native"
+  b$provenance$support <- list(scope = "native", calibrated = FALSE)
+  expect_error(sg_from_hsi_block(b, 46), "native")
+  b$quality[1, 1, 2] <- 24L
+  b$valid[1, 1, , 2] <- FALSE
+  b$valid[2, 1, , 2] <- NA
+  b <- native_fixture(b)
+  changed <- b
+  changed$valid[1, 1, 1, 2] <- TRUE
+  expect_error(sg_from_hsi_block(changed, 46), "native")
+  a <- sg_from_hsi_block(b, 46)
+  expect_error(sg_select_channel(a, band_operation = "ratio",
+    band_a_nm = 540, band_b_nm = 670), "semantics")
+  z <- sg_select_channel(a, 1)
+  mask <- suppressMessages(sg_segment_threshold(z, min_area = 1L,
+    morphology = list(open = 0L, fill_holes = FALSE)))
+  rec <- sg_instance_proposals(mask, z)
+  expect_identical(rec$quantity, b$quantity)
+  expect_identical(rec$provenance$spectral, b$provenance)
+  expect_identical(rec$frame$frame_flags, 80L)
+  expect_identical(rec$quality, b$quality[, , 2])
+  expect_true(is.na(rec$support[2, 1]))
+  expect_false(rec$support[1, 1])
+  expect_equal(sum(rec$valid), 4)
+})

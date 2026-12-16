@@ -6,12 +6,12 @@
   as.integer(x)
 }
 
-.sg_support <- function(image, channels = NULL) {
+.sg_support <- function(image, channels = NULL, preserve_unknown = FALSE) {
   v <- image$metadata$hsi_valid
   d <- dim(image$pixels)
   if (is.null(v)) return(matrix(TRUE,d[1],d[2]))
   if (!is.logical(v) || !identical(dim(v),d)) .sg_abort("Stale spectral support.")
-  v[is.na(v)] <- FALSE
+  if (!preserve_unknown) v[is.na(v)] <- FALSE
   if (length(d) == 2L) return(v)
   apply(v[,,channels %||% seq_len(d[3]),drop=FALSE], c(1,2), all)
 }
@@ -32,7 +32,9 @@
 #' @param slot Optional expected original slot number.
 #' @return An sg_image or a portable proposal list containing the original
 #'   instance labels, usable support, clipping, frame identity and revision.
-#'   The proposal represents a suggestion for separate review.
+#'   Proposals carry source provenance, quantity, tri-state `support` and
+#'   a binary `valid` mask that excludes unknowns. Native support allows
+#'   descriptive segmentation only. Review each proposal separately.
 #' @export
 sg_from_hsi_block <- function(block, slot_id = NULL, selection = NULL) {
   f <- block$frames
@@ -63,7 +65,9 @@ sg_from_hsi_block <- function(block, slot_id = NULL, selection = NULL) {
   ok <- ok & as.vector(block$spatial[,,i])
   for (k in seq_along(j)) ok[,,k] <- ok[,,k] & block$band_valid[j[k],i]
   quantity <- block$quantity
-  unit <- if (isTRUE(quantity$applied) && quantity$domain %in% .sg_value_semantics) {
+  .sg_native_support(block)
+  unit <- if (!identical(quantity$unit, "native") && isTRUE(quantity$applied) &&
+              quantity$domain %in% .sg_value_semantics) {
     quantity$domain
   } else "unknown"
   sha <- block$provenance$source_sha256
@@ -99,17 +103,43 @@ sg_instance_proposals <- function(mask, image, slot = NULL) {
       (!is.null(slot) && (length(slot) != 1L || !isTRUE(slot == f$slot)))) {
     .sg_abort("Instance mask, transform or slot does not match the checked image.")
   }
-  valid <- .sg_support(image, mask$model_info$channel)
+  support <- .sg_support(image, mask$model_info$channel, preserve_unknown = TRUE)
+  valid <- support & !is.na(support)
   x <- mask$labels
   if (any(x[!valid] != 0L)) .sg_abort("Instances include excluded pixels.")
   edge <- unique(c(x[c(1,nrow(x)),],x[,c(1,ncol(x))]))
   staged <- sg_stage_mask(mask, source="spectral proposal")
   ids <- .sg_label_ids(x)
   list(slot = f$slot, frame_id = f$frame_id, frame = f,
-       labels = x, valid = valid, quality = image$metadata$hsi_quality,
+       labels = x, valid = valid, support = support, quality = image$metadata$hsi_quality,
+       quantity = image$metadata$quantity, provenance = image$provenance,
        instances = data.frame(local_id = ids, clipped = ids %in% edge,
                               confidence = rep(NA_real_,length(ids))),
        transform_digest = image$transform_digest,
        source_digest = image$source_digest, geometry = image$metadata$hsi_geometry,
        revision = sg_mask_revision(staged), status = "staged", model = mask$model_info)
+}
+
+# Verify the portable native-v1 receipt without opening a device or SDK.
+.sg_native_support <- function(b) {
+  p <- b$provenance
+  f <- b$frames
+  if (!identical(p$policy, "native") && is.null(p[["support"]]) &&
+      is.null(p$support_digest) && is.null(f$support_scope) &&
+      is.null(f$support_reason)) return(FALSE)
+  evidence <- list(scope = "native", calibrated = FALSE, rule = "native-v1")
+  quantity <- list(domain = "unknown", unit = "native", gain = NA_real_,
+                   offset = NA_real_, applied = FALSE)
+  key <- digest::digest(list(
+    p$product, f$support_reason, f$frame_flags, f$slot, f$time,
+    b$quality, b$valid, b$spatial, b$band_valid
+  ), algo = "sha256", serializeVersion = 2L)
+  if (!identical(p$policy, "native") || !identical(p[["support"]], evidence) ||
+      !identical(f$support_scope, rep("native", nrow(f))) ||
+      !is.character(f$support_reason) || anyNA(f$support_reason) ||
+      any(!nzchar(f$support_reason)) || !identical(b$quantity, quantity) ||
+      !identical(key, p$support_digest)) {
+    .sg_abort("Missing or inconsistent native support. Read the original block again.")
+  }
+  TRUE
 }

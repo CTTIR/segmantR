@@ -27,7 +27,9 @@ tables, quantity, provenance and geometry.}
 \value{
 An sg_image or a portable proposal list containing the original
 instance labels, usable support, clipping, frame identity and revision.
-The proposal represents a suggestion for separate review.
+Proposals carry source provenance, quantity, tri-state \code{support} and
+a binary \code{valid} mask that excludes unknowns. Native support allows
+descriptive segmentation only. Review each proposal separately.
 }
 \description{
 Slot numbers are one-based original positions. Conversion preserves stored

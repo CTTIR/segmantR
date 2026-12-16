@@ -214,10 +214,10 @@ sg_select_channel <- function(image, channel = 1L, channel_name = NULL,
     provenance = prov
   )
   if (!is.null(image$metadata$hsi_valid) || non_finite > 0L) {
-    support <- .sg_support(image, used) & is.finite(values)
+    support <- .sg_support(image, used, preserve_unknown = TRUE) & is.finite(values)
     if (!is.null(bad)) support <- support & !matrix(bad, nrow(values), ncol(values))
     out$metadata$hsi_valid <- support
-    if (!is.null(image$metadata$hsi_frame)) out$pixels[!support] <- NA_real_
+    if (!is.null(image$metadata$hsi_frame)) out$pixels[!support %in% TRUE] <- NA_real_
   }
   out$history <- c(image$history, paste0("select_channel:", method, ":",
                                          band_operation))
