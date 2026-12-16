@@ -137,3 +137,80 @@ test_that("reference uncertainty follows verified samples only", {
   a$uncertainty <- u
   expect_error(sg_from_hsi_block(a, 46), "calibration")
 })
+
+test_that("a spectral mask cannot move to another acquisition or changed plane", {
+  x <- sg_from_hsi_block(spectral_fixture(), 46)
+  mask <- suppressMessages(sg_segment_threshold(x, min_area = 1L,
+    morphology = list(open = 0L, fill_holes = FALSE)))
+  expect_identical(sg_instance_proposals(mask, x)$slot, 46L)
+  other <- spectral_fixture()
+  other$provenance$source_sha256 <- strrep("b", 64)
+  expect_error(sg_instance_proposals(mask, sg_from_hsi_block(other, 46)))
+  changed <- x
+  changed$pixels[1] <- 0
+  expect_error(sg_instance_proposals(mask, changed))
+  changed <- x
+  changed$metadata$hsi_frame$slot <- 47L
+  expect_error(sg_instance_proposals(mask, changed))
+  changed <- x
+  changed$metadata$hsi_valid[1] <- NA
+  expect_error(sg_instance_proposals(mask, changed))
+  changed <- x
+  changed$metadata$hsi_quality[1] <- 24L
+  expect_error(sg_instance_proposals(mask, changed))
+  mask$model_info$channel <- 2L
+  expect_error(sg_instance_proposals(mask, x))
+})
+
+test_that("watershed respects support through seeds, flooding and expansion", {
+  b <- spectral_fixture()
+  d <- c(7L, 10L, 2L, 2L)
+  b$values <- array(0, d)
+  b$values[3:5, 2:3, 1, 2] <- 15
+  b$values[, 5, 1, 2] <- 1e5
+  b$spatial <- array(TRUE, d[c(1, 2, 4)])
+  b$quality <- array(NA_integer_, dim(b$spatial))
+  b$valid <- array(TRUE, d)
+  b$valid[, 5, 2, 2] <- NA
+  b$valid[3, 2, 1, 2] <- FALSE
+  a <- sg_from_hsi_block(b, 46)
+  for (method in c("dilation", "voronoi")) {
+    mask <- suppressMessages(sg_segment_watershed(
+      a, channel = 1L, membrane_channel = 2L, expand_method = method,
+      expand_pixels = 7L
+    ))
+    expect_true(all(mask$labels[, 5:10] == 0L))
+    expect_equal(mask$labels[3, 2], 0L)
+    expect_gt(mask$labels[4, 3], 0L)
+    rec <- sg_instance_proposals(mask, a, 46)
+    expect_equal(rec$frame_id, "f2")
+    expect_true(all(is.na(rec$support[, 5])))
+    expect_false(rec$support[3, 2])
+    expect_equal(sum(rec$valid), 62)
+    score <- suppressMessages(sg_evaluate_segmentation(mask, mask))
+    expect_equal(attr(score, "support")$excluded, 8)
+  }
+  expect_error(sg_segment_watershed(a, channel = 1.9))
+  expect_error(sg_segment_watershed(a, membrane_channel = 1.9))
+  a$metadata$hsi_valid[] <- FALSE
+  expect_error(sg_segment_watershed(a), "usable")
+})
+
+test_that("a portable observation receipt is verified before any selection", {
+  b <- spectral_fixture()
+  b$provenance$observation_sha256 <- strrep("d", 64)
+  local_mocked_bindings(
+    .sg_observation_validator = function() function(x) identical(x, b)
+  )
+  expect_equal(sg_from_hsi_block(b, 46, 1)$plane$t, 45L)
+  changed <- b
+  changed$values[1] <- 10
+  expect_error(sg_from_hsi_block(changed, 46, 1), "observation")
+  changed <- b
+  changed$geometry$origin[1] <- 99
+  expect_error(sg_from_hsi_block(changed, 46, 1), "observation")
+  changed <- b
+  changed$bands$wavelength[2] <- 500
+  expect_error(sg_from_hsi_block(changed, 46, 1), "observation")
+  expect_equal(sg_from_hsi_block(spectral_fixture(), 46, 1)$plane$t, 45L)
+})

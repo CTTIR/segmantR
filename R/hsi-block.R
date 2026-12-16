@@ -16,6 +16,22 @@
   apply(v[,,channels %||% seq_len(d[3]),drop=FALSE], c(1,2), all)
 }
 
+# Bind each proposal to the signal, selected input channels and evidence
+# actually used for segmentation, even if another file repeats the frame ID.
+.sg_segmentation_provenance <- function(image, channels, valid) {
+  if (is.null(image$metadata$hsi_valid)) return(list())
+  key <- digest::digest(list(
+    image$source_digest, image$transform_digest, image$origin, image$plane,
+    image$id, image$bands, image$value_semantics, image$provenance$spectral,
+    image$metadata$quantity, image$metadata$hsi_frame, image$metadata$hsi_geometry,
+    image$metadata$hsi_quality, image$metadata$hsi_stored_quality,
+    image$metadata$hsi_valid, image$metadata$hsi_uncertainty,
+    image$pixels, as.integer(channels)
+  ), algo = "sha256", serializeVersion = 2L)
+  list(hsi_transform = image$transform_digest, hsi_valid = valid,
+       hsi_input_digest = key)
+}
+
 #' Exchange a bounded spectral plane and its per-frame instance proposals
 #'
 #' Slot numbers are one-based original positions. Conversion preserves stored
@@ -40,6 +56,10 @@
 #'   descriptive segmentation only. Review each proposal separately.
 #' @export
 sg_from_hsi_block <- function(block, slot_id = NULL, selection = NULL) {
+  if (!is.null(block$provenance[["observation_sha256"]])) {
+    verify <- .sg_observation_validator()
+    if (!isTRUE(verify(block))) .sg_abort("Invalid spectral observation receipt.")
+  }
   f <- block$frames
   d <- dim(block$values)
   g <- block$geometry
@@ -120,8 +140,15 @@ sg_instance_proposals <- function(mask, image, slot = NULL) {
       (!is.null(slot) && (length(slot) != 1L || !isTRUE(slot == f$slot)))) {
     .sg_abort("Instance mask, transform or slot does not match the checked image.")
   }
-  support <- .sg_support(image, mask$model_info$channel, preserve_unknown = TRUE)
+  channels <- .sg_whole(c(mask$model_info$channel, mask$model_info$membrane_channel))
+  support <- .sg_support(image, channels, preserve_unknown = TRUE)
   valid <- support & !is.na(support)
+  binding <- .sg_segmentation_provenance(image, channels, valid)
+  if (is.null(binding$hsi_input_digest) ||
+      !identical(binding$hsi_input_digest, mask$provenance$hsi_input_digest) ||
+      !identical(valid, mask$provenance$hsi_valid)) {
+    .sg_abort("Changed or unbound spectral inputs. Segment the checked image again.")
+  }
   x <- mask$labels
   if (any(x[!valid] != 0L)) .sg_abort("Instances include excluded pixels.")
   edge <- unique(c(x[c(1,nrow(x)),],x[,c(1,ncol(x))]))
@@ -178,6 +205,16 @@ sg_instance_proposals <- function(mask, image, slot = NULL) {
     .sg_abort("Invalid reference calibration or uncertainty.")
   }
   u
+}
+
+.sg_observation_validator <- function() {
+  pkg <- "hypervideoR"
+  validator <- "hv_validate_block"
+  if (!requireNamespace(pkg, quietly = TRUE) ||
+      !validator %in% getNamespaceExports(pkg)) {
+    .sg_abort("Update hypervideoR to verify spectral observations.")
+  }
+  getExportedValue(pkg, validator)
 }
 
 .sg_reference_validator <- function() {

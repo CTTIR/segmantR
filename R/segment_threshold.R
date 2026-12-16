@@ -111,8 +111,7 @@ sg_segment_threshold <- function(image,
   new_sg_mask(
     labels = labels,
     image_id = image$id, origin = image$origin, plane = image$plane,
-    provenance = if (!is.null(image$metadata$hsi_valid))
-      list(hsi_transform = image$transform_digest, hsi_valid = valid) else list(),
+    provenance = .sg_segmentation_provenance(image, channel, valid),
     model_info = list(
       method = paste0("threshold:", method),
       channel = channel,
@@ -145,7 +144,7 @@ sg_segment_threshold <- function(image,
       "i" = "Image has {n_ch} channel{?s} (1 to {n_ch})."
     ))
   }
-  pixels[, , channel]
+  matrix(pixels[, , channel], nrow = dim(pixels)[1], ncol = dim(pixels)[2])
 }
 
 #' Remove objects outside size limits and relabel sequentially
