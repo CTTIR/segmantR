@@ -39,5 +39,5 @@ labels[3:8, 3:8] <- 1L
 mask <- new_sg_mask(labels)
 tmp <- tempfile(fileext = ".csv")
 sg_export_mask(mask, tmp, format = "csv")
-#> ✔ Mask exported to /tmp/RtmpMVHSD5/file241b245fd4c7.csv ("csv").
+#> ✔ Mask exported to /tmp/RtmpGwd98s/file229a6c298cd9.csv ("csv").
 ```
