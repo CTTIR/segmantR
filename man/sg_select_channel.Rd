@@ -55,7 +55,9 @@ or \code{\link[=sg_read_envi]{sg_read_envi()}}) and refuse images whose \code{va
 \code{"unknown"} for \code{ratio} and \code{normalized_difference}, because such ratios
 are only interpretable for a declared value scale. Non-finite results
 (division by zero) are replaced by the smallest finite result and counted
-in \code{provenance$band_selection$non_finite_replaced}.
+in \code{provenance$band_selection$non_finite_replaced}. The support mask
+excludes these replacements. Checked block images expose missing results
+as NA and retain a location-specific exclusion mask.
 }
 \examples{
 cube <- array(runif(5 * 5 * 3), dim = c(5, 5, 3))

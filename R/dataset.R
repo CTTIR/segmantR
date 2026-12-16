@@ -459,6 +459,10 @@ sg_prepare_training_data <- function(pairs, destination = NULL, ...,
     px <- pr$image$pixels
     tile_px <- if (length(dim(px)) == 3L) px[rr, cc, , drop = FALSE] else
       px[rr, cc, drop = FALSE]
+    if (!is.null(pr$image$metadata$hsi_valid) &&
+        any(!.sg_support(pr$image)[rr, cc, drop = FALSE])) {
+      .sg_abort("Training tile contains excluded spectral pixels.")
+    }
     crop <- pr$mask$labels[rr, cc, drop = FALSE]
     if (man$mask_type == "instance") {
       comp <- .sg_components_by_value(crop, 4L)

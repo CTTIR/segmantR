@@ -18,7 +18,9 @@
 #' `"unknown"` for `ratio` and `normalized_difference`, because such ratios
 #' are only interpretable for a declared value scale. Non-finite results
 #' (division by zero) are replaced by the smallest finite result and counted
-#' in `provenance$band_selection$non_finite_replaced`.
+#' in `provenance$band_selection$non_finite_replaced`. The support mask
+#' excludes these replacements. Checked block images expose missing results
+#' as NA and retain a location-specific exclusion mask.
 #'
 #' @param image An `sg_image` object.
 #' @param channel 1-based channel index (used when no other selector is
@@ -62,6 +64,11 @@ sg_select_channel <- function(image, channel = 1L, channel_name = NULL,
   semantics <- image$value_semantics %||% "unknown"
 
   nearest <- function(target, what) {
+    if (!is.numeric(target) || length(target) != 1L || !is.finite(target) ||
+        !is.numeric(wavelength_tolerance_nm) || length(wavelength_tolerance_nm) != 1L ||
+        !is.finite(wavelength_tolerance_nm) || wavelength_tolerance_nm < 0) {
+      .sg_abort("Invalid wavelength or tolerance.")
+    }
     if (all(is.na(wl))) {
       .sg_abort(
         "Selecting by wavelength needs band wavelengths in the image.",
@@ -85,6 +92,7 @@ sg_select_channel <- function(image, channel = 1L, channel_name = NULL,
 
   used <- integer(0)
   non_finite <- 0L
+  bad <- NULL
   if (band_operation == "none") {
     if (!is.null(channel_name)) {
       idx <- which(names_ch == channel_name)
@@ -102,7 +110,7 @@ sg_select_channel <- function(image, channel = 1L, channel_name = NULL,
       idx <- nearest(wavelength_nm, "wavelength_nm")
       method <- "wavelength"
     } else {
-      idx <- as.integer(channel)
+      idx <- .sg_whole(channel)
       if (length(idx) != 1L || is.na(idx) || idx < 1L || idx > n_ch) {
         .sg_abort(
           c("Channel {channel} is out of range.",
@@ -205,6 +213,12 @@ sg_select_channel <- function(image, channel = 1L, channel_name = NULL,
     source_digest = image$source_digest, transform_digest = transform,
     provenance = prov
   )
+  if (!is.null(image$metadata$hsi_valid) || non_finite > 0L) {
+    support <- .sg_support(image, used) & is.finite(values)
+    if (!is.null(bad)) support <- support & !matrix(bad, nrow(values), ncol(values))
+    out$metadata$hsi_valid <- support
+    if (!is.null(image$metadata$hsi_frame)) out$pixels[!support] <- NA_real_
+  }
   out$history <- c(image$history, paste0("select_channel:", method, ":",
                                          band_operation))
   out
@@ -446,13 +460,13 @@ sg_read_envi <- function(path, bands = NULL, window = NULL,
                      present = info$data_bytes_present)
     )
   }
-  bands <- as.integer(bands %||% seq_len(info$bands))
+  bands <- .sg_whole(bands %||% seq_len(info$bands))
   if (anyNA(bands) || any(bands < 1L) || any(bands > info$bands) ||
       anyDuplicated(bands)) {
     .sg_abort("{.arg bands} must be unique indices in 1..{info$bands}.",
               code = "VALIDATION_FAILED")
   }
-  window <- as.integer(window %||% c(1L, info$lines, 1L, info$samples))
+  window <- .sg_whole(window %||% c(1L, info$lines, 1L, info$samples))
   if (length(window) != 4L || anyNA(window) || window[1] < 1L ||
       window[2] > info$lines || window[1] > window[2] || window[3] < 1L ||
       window[4] > info$samples || window[3] > window[4]) {
@@ -486,6 +500,7 @@ sg_read_envi <- function(path, bands = NULL, window = NULL,
   read_at <- function(offset, n_values) {
     seek(con, info$header_offset + offset * sz)
     r <- readBin(con, "raw", n_values * sz)
+    if (length(r) != n_values * sz) .sg_abort("Incomplete ENVI read.")
     bytes_read <<- bytes_read + length(r)
     decode(r, n_values)
   }
@@ -516,7 +531,7 @@ sg_read_envi <- function(path, bands = NULL, window = NULL,
   if (length(bands) == 1L) out <- matrix(out, nrow = nr, ncol = nc)
   band_names <- info$band_names %||% paste0("band_", seq_len(nb))
   band_tbl <- tibble::tibble(
-    name = band_names[bands],
+    name = band_names[bands], native_index = bands,
     wavelength_nm = if (is.null(info$wavelength_nm)) NA_real_ else
       info$wavelength_nm[bands],
     fwhm_nm = if (is.null(info$fwhm_nm)) NA_real_ else info$fwhm_nm[bands]

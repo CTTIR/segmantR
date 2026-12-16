@@ -50,6 +50,9 @@ sg_extract_features <- function(image, mask,
 
   pixels <- image$pixels
   labels <- mask$labels
+  if (!is.null(image$metadata$hsi_valid) && identical(dim(labels), dim(image$pixels)[1:2])) {
+    labels[!.sg_support(image,channels)] <- 0L
+  }
 
   # Ensure 3D array
 
