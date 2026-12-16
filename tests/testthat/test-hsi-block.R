@@ -92,3 +92,17 @@ test_that("native support permits descriptive proposals without physical ratios"
   expect_false(rec$support[1, 1])
   expect_equal(sum(rec$valid), 4)
 })
+
+test_that("a crop and proposal keep the original quality plane", {
+  b <- spectral_fixture()
+  b$stored_quality <- array(0L, dim(b$quality))
+  b$stored_quality[1, 2, 2] <- 24L
+  a <- sg_from_hsi_block(b, 46)
+  expect_identical(a[1:2, 2:3]$metadata$hsi_stored_quality, b$stored_quality[, 2:3, 2])
+  z <- sg_select_channel(a, 1)
+  mask <- suppressMessages(sg_segment_threshold(z, min_area = 1L,
+    morphology = list(open = 0L, fill_holes = FALSE)))
+  rec <- sg_instance_proposals(mask, z)
+  expect_false(rec$valid[1, 2])
+  expect_identical(rec$stored_quality, b$stored_quality[, , 2])
+})

@@ -77,9 +77,18 @@ sg_from_hsi_block <- function(block, slot_id = NULL, selection = NULL) {
     if (!identical(dim(quality),d[c(1,2,4)])) .sg_abort("Mismatched quality dimensions.")
     quality <- matrix(quality[,,i],d[1],d[2])
   }
+  original <- block[["stored_quality"]]
+  if (!is.null(original)) {
+    if (!is.numeric(original) || !identical(dim(original), d[c(1,2,4)])) {
+      .sg_abort("Invalid original quality plane.")
+    }
+    original <- matrix(original[,,i],d[1],d[2])
+    ok <- ok & as.vector(original == 0L)
+  }
   new_sg_image(v, channels = paste0("band_",b$native_index), bands = b,
     metadata = list(hsi_valid = ok, hsi_quality = quality, hsi_geometry = g,
-                    hsi_frame = f[i,,drop=FALSE], quantity = quantity),
+                    hsi_stored_quality = original, hsi_frame = f[i,,drop=FALSE],
+                    quantity = quantity),
     id = f$frame_id[i], plane = list(t = slot_id - 1L),
     origin = list(x = g$origin[1], y = g$origin[2]), value_semantics = unit,
     source_digest = paste0("sha256:",sub("^sha256:", "",sha)),
@@ -112,6 +121,7 @@ sg_instance_proposals <- function(mask, image, slot = NULL) {
   ids <- .sg_label_ids(x)
   list(slot = f$slot, frame_id = f$frame_id, frame = f,
        labels = x, valid = valid, support = support, quality = image$metadata$hsi_quality,
+       stored_quality = image$metadata$hsi_stored_quality,
        quantity = image$metadata$quantity, provenance = image$provenance,
        instances = data.frame(local_id = ids, clipped = ids %in% edge,
                               confidence = rep(NA_real_,length(ids))),
