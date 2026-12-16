@@ -22,6 +22,9 @@
 #' intensities. Shared validity and the native quality codes remain separate.
 #' Derived ratios on checked blocks require calibrated values. Restrict a
 #' proposal to one acquisition and a matching plane before temporal association.
+#' Reference calibration requires verification through hypervideoR. The
+#' image metadata retains per-band standard uncertainties in hsi_uncertainty.
+#' Ratios and band means require a new uncertainty model and omit this field.
 #' @param block A plain list with values and logical valid arrays in row,
 #'   column, band, slot order, spatial and band_valid masks, frame and band
 #'   tables, quantity, provenance and geometry.
@@ -66,6 +69,7 @@ sg_from_hsi_block <- function(block, slot_id = NULL, selection = NULL) {
   for (k in seq_along(j)) ok[,,k] <- ok[,,k] & block$band_valid[j[k],i]
   quantity <- block$quantity
   .sg_native_support(block)
+  uncertainty <- .sg_reference_uncertainty(block)
   unit <- if (!identical(quantity$unit, "native") && isTRUE(quantity$applied) &&
               quantity$domain %in% .sg_value_semantics) {
     quantity$domain
@@ -85,8 +89,12 @@ sg_from_hsi_block <- function(block, slot_id = NULL, selection = NULL) {
     original <- matrix(original[,,i],d[1],d[2])
     ok <- ok & as.vector(original == 0L)
   }
+  if (!is.null(uncertainty)) {
+    uncertainty <- array(uncertainty[,,j,i,drop=FALSE], dims)
+  }
   new_sg_image(v, channels = paste0("band_",b$native_index), bands = b,
     metadata = list(hsi_valid = ok, hsi_quality = quality, hsi_geometry = g,
+                    hsi_uncertainty = uncertainty,
                     hsi_stored_quality = original, hsi_frame = f[i,,drop=FALSE],
                     quantity = quantity),
     id = f$frame_id[i], plane = list(t = slot_id - 1L),
@@ -152,4 +160,32 @@ sg_instance_proposals <- function(mask, image, slot = NULL) {
     .sg_abort("Missing or inconsistent native support. Read the original block again.")
   }
   TRUE
+}
+
+# A receipt must be verified before selecting any part of the source.
+.sg_reference_uncertainty <- function(b) {
+  if (
+    !"uncertainty" %in% names(b) &&
+      !"calibration" %in% names(b$provenance) &&
+      !"calibration_id" %in% names(b$frames)
+  ) {
+    return(NULL)
+  }
+  check <- .sg_reference_validator()
+  u <- b[["uncertainty"]]
+  if (!isTRUE(check(b)) || !is.double(u) ||
+        !identical(dim(u), dim(b$values))) {
+    .sg_abort("Invalid reference calibration or uncertainty.")
+  }
+  u
+}
+
+.sg_reference_validator <- function() {
+  pkg <- "hypervideoR"
+  validator <- "hv_validate_calibration"
+  if (!requireNamespace(pkg, quietly = TRUE) ||
+      !validator %in% getNamespaceExports(pkg)) {
+    .sg_abort("Update hypervideoR to verify reference calibration.")
+  }
+  getExportedValue(pkg, validator)
 }

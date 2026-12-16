@@ -106,3 +106,34 @@ test_that("a crop and proposal keep the original quality plane", {
   expect_false(rec$valid[1, 2])
   expect_identical(rec$stored_quality, b$stored_quality[, , 2])
 })
+
+test_that("reference uncertainty follows verified samples only", {
+  b <- spectral_fixture()
+  u <- array(seq_along(b$values) / 100, dim(b$values))
+  b$uncertainty <- u
+  b$provenance$calibration <- list(id = "test")
+  b$frames$calibration_id <- "test"
+  b$frames$frame_flags <- NA_integer_
+  local_mocked_bindings(
+    .sg_reference_validator = function() function(x) identical(x, b)
+  )
+  z <- sg_from_hsi_block(b, 46, c(2, 1))
+  expect_identical(z$metadata$hsi_uncertainty, u[,,2:1,2])
+  expect_identical(z[,2:3]$metadata$hsi_uncertainty, u[,2:3,2:1,2])
+  expect_identical(sg_select_channel(z, 1)$metadata$hsi_uncertainty, u[,,2,2])
+  a <- sg_select_channel(z, band_operation = "ratio", band_a_nm = 540, band_b_nm = 670)
+  expect_null(a$metadata$hsi_uncertainty)
+  expect_true(is.na(z$metadata$hsi_frame$frame_flags))
+  a <- b
+  a$uncertainty[1] <- 42
+  expect_error(sg_from_hsi_block(a, 46), "calibration")
+  a <- spectral_fixture()
+  a$frames$calibration_id <- "partial"
+  expect_error(sg_from_hsi_block(a, 46), "calibration")
+  a <- spectral_fixture()
+  a$provenance$calibration <- list()
+  expect_error(sg_from_hsi_block(a, 46), "calibration")
+  a <- spectral_fixture()
+  a$uncertainty <- u
+  expect_error(sg_from_hsi_block(a, 46), "calibration")
+})

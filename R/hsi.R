@@ -217,6 +217,13 @@ sg_select_channel <- function(image, channel = 1L, channel_name = NULL,
     support <- .sg_support(image, used, preserve_unknown = TRUE) & is.finite(values)
     if (!is.null(bad)) support <- support & !matrix(bad, nrow(values), ncol(values))
     out$metadata$hsi_valid <- support
+    u <- image$metadata$hsi_uncertainty
+    if (!is.null(u)) {
+      # A ratio or mean needs a separate covariance model.
+      out$metadata$hsi_uncertainty <- if (band_operation == "none") {
+        if (length(dim(u)) == 3L) matrix(u[,,used], nrow(values), ncol(values)) else u
+      } else NULL
+    }
     if (!is.null(image$metadata$hsi_frame)) out$pixels[!support %in% TRUE] <- NA_real_
   }
   out$history <- c(image$history, paste0("select_channel:", method, ":",

@@ -36,4 +36,7 @@ Slot numbers are one-based original positions. Conversion preserves stored
 intensities. Shared validity and the native quality codes remain separate.
 Derived ratios on checked blocks require calibrated values. Restrict a
 proposal to one acquisition and a matching plane before temporal association.
+Reference calibration requires verification through hypervideoR. The
+image metadata retains per-band standard uncertainties in hsi_uncertainty.
+Ratios and band means require a new uncertainty model and omit this field.
 }

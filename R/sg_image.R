@@ -222,6 +222,12 @@ dim.sg_image <- function(x) {
     if (!contiguous) .sg_abort("Checked spectral crops require contiguous indices.")
     v <- x$metadata$hsi_valid
     x$metadata$hsi_valid <- if (length(dim(v)) == 3L) v[rows,cols,,drop=FALSE] else v[rows,cols,drop=FALSE]
+    u <- x$metadata$hsi_uncertainty
+    if (!is.null(u)) {
+      x$metadata$hsi_uncertainty <- if (length(dim(u)) == 3L) {
+        u[rows,cols,,drop=FALSE]
+      } else u[rows,cols,drop=FALSE]
+    }
     for (field in c("hsi_quality", "hsi_stored_quality")) {
       q <- x$metadata[[field]]
       if (!is.null(q)) x$metadata[[field]] <- q[rows,cols,drop=FALSE]
