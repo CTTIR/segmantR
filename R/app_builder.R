@@ -58,42 +58,106 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
                                 " (optional backend)", ""))
   )
   ui <- shiny::fluidPage(
-    shiny::titlePanel(shiny::tagList(.cttir_brand_logo(), "segmantR"),
-      windowTitle = "segmantR"),
-    shiny::sidebarLayout(
-      shiny::sidebarPanel(
-        shiny::h4("Data"),
-        shiny::selectInput("example", "Example dataset",
-                           choices = c("fluorescence_nuclei", "he_breast",
-                                       "multiplex_4ch")),
-        shiny::actionButton("load_example", "Load example"),
-        shiny::uiOutput("channel_ui"),
-        shiny::hr(),
-        shiny::h4("Protocol"),
-        shiny::selectInput("protocol", "Segmentation protocol",
-                           choices = choices, selected = default_protocol),
-        shiny::textOutput("backend_status"),
-        shiny::uiOutput("parameter_ui"),
-        shiny::actionButton("run", "Run protocol",
-                            class = if (read_only) "disabled" else NULL),
-        shiny::hr(),
-        shiny::h4("Review"),
-        shiny::textOutput("review_status"),
-        shiny::actionButton("accept", "Mark candidate as reviewed"),
-        shiny::checkboxInput("confirm_overwrite",
-                             "Replace the reviewed mask (explicit overwrite)",
-                             value = FALSE),
-        shiny::actionButton("discard", "Discard candidate"),
-        shiny::hr(),
-        shiny::downloadButton("export", "Export interchange bundle (.zip)")
+    title = "segmantR",
+    shiny::tags$header(
+      class = "cttir-hsi-bar",
+      .cttir_brand_logo(height = 54, mode = "dark"),
+      shiny::h1(class = "cttir-hsi-title", "segmantR"),
+      shiny::span(class = "sg-purpose", "Cell segmentation and review"),
+      if (read_only) shiny::strong(class = "sg-read-only", "Read only")
+    ),
+    shiny::tags$main(
+      class = "sg-layout",
+      shiny::tags$aside(
+        class = "sg-settings", `aria-label` = "Segmentation settings",
+        shiny::tags$section(
+          class = "sg-panel",
+          shiny::h2("Image"),
+          shiny::selectInput("example", "Example dataset",
+            choices = c("Fluorescence nuclei" = "fluorescence_nuclei",
+                        "H&E breast" = "he_breast",
+                        "Four-channel multiplex" = "multiplex_4ch")),
+          shiny::actionButton("load_example", "Load example"),
+          shiny::uiOutput("channel_ui")
+        ),
+        shiny::tags$section(
+          class = "sg-panel",
+          shiny::h2("Protocol"),
+          shiny::selectInput("protocol", "Segmentation protocol",
+                             choices = choices, selected = default_protocol),
+          shiny::textOutput("backend_status"),
+          shiny::uiOutput("parameter_ui"),
+          shiny::actionButton("run", "Run protocol", class = if (read_only)
+            "btn-primary disabled" else "btn-primary")
+        )
       ),
-      shiny::mainPanel(
-        shiny::plotOutput("overlay", height = "420px"),
-        shiny::selectInput("cell_tool", "Cell annotation tool",
-          c("pan", "rect", "polygon", "freehand", "circle", "edit", "erase")),
-        shiny::uiOutput("cell_canvas_ui"),
-        shiny::verbatimTextOutput("message"),
-        shiny::tableOutput("measurements")
+      shiny::div(
+        class = "sg-inspection",
+        shiny::div(
+          role = "status", `aria-live` = "polite",
+          shiny::verbatimTextOutput("message")
+        ),
+        shiny::conditionalPanel(
+          "!output.has_image",
+          shiny::div(
+            class = "sg-panel sg-empty",
+            shiny::h2("Choose an image"),
+            shiny::p("Load an example to preview a channel and run a protocol."),
+            shiny::p("You can also pass your own image to ", shiny::code("sg_app()"), ".")
+          )
+        ),
+        shiny::conditionalPanel(
+          "output.has_image",
+          shiny::div(
+            class = "sg-views",
+            shiny::tags$section(
+              class = "sg-panel",
+              shiny::h2("Mask overlay"),
+              shiny::plotOutput("overlay", height = "400px")
+            ),
+            shiny::tags$section(
+              class = "sg-panel",
+              shiny::h2("Cell boundaries"),
+              shiny::uiOutput("cell_canvas_ui"),
+              shiny::selectInput("cell_tool", "Cell annotation tool",
+                c("Pan" = "pan", "Rectangle" = "rect", "Polygon" = "polygon",
+                  "Freehand" = "freehand", "Circle" = "circle",
+                  "Edit" = "edit", "Erase" = "erase"))
+            )
+          )
+        ),
+        shiny::tags$section(
+          class = "sg-panel",
+          shiny::h2("Measurements"),
+          shiny::p(class = "sg-hint", "First 10 rows of the latest protocol run."),
+          shiny::div(
+            class = "sg-table", role = "region", tabindex = "0",
+            `aria-label` = "Cell measurements",
+            shiny::tableOutput("measurements")
+          )
+        )
+      ),
+      shiny::tags$aside(
+        class = "sg-review", `aria-label` = "Mask review and export",
+        shiny::tags$section(
+          class = "sg-panel",
+          shiny::h2("Review"),
+          shiny::textOutput("review_status"),
+          shiny::p(class = "sg-hint",
+                   "Check the candidate against the image before accepting it."),
+          shiny::checkboxInput("confirm_overwrite",
+            "Replace the reviewed mask (explicit overwrite)", value = FALSE),
+          shiny::actionButton("accept", "Mark candidate as reviewed",
+                              class = if (read_only) "disabled" else "sg-accept"),
+          shiny::actionButton("discard", "Discard candidate")
+        ),
+        shiny::tags$section(
+          class = "sg-panel",
+          shiny::h2("Export"),
+          shiny::p(class = "sg-hint",
+            "Export uses the reviewed mask when available. Otherwise it uses the candidate."),
+          shiny::downloadButton("export", "Export interchange bundle (.zip)")
+        )
       )
     )
   )
@@ -121,6 +185,9 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
       rv$run <- NULL
       set_message(paste("Loaded example", input$example))
     })
+
+    output$has_image <- shiny::reactive(!is.null(rv$image))
+    shiny::outputOptions(output, "has_image", suspendWhenHidden = FALSE)
 
     output$channel_ui <- shiny::renderUI({
       img <- rv$image
@@ -289,7 +356,7 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
           !requireNamespace("magick", quietly = TRUE)) {
         return(shiny::helpText("Install htmlwidgets and magick to draw cell boundaries."))
       }
-      sgCanvasOutput("cell_canvas")
+      sgCanvasOutput("cell_canvas", height = "400px")
     })
     if (requireNamespace("htmlwidgets", quietly = TRUE) &&
         requireNamespace("magick", quietly = TRUE)) {

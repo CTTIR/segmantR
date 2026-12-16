@@ -1,3 +1,11 @@
+# segmantR (development version)
+
+* The app displays mask overlays beside the correction canvas on wide
+  screens. Review and export follow the inspection area on smaller screens.
+  The measurements table scrolls within its panel.
+* The quickstart and introductory guide show candidate review using a
+  synthetic fluorescence image.
+
 # segmantR 0.3.0
 
 * The cell annotation canvas of the app works after a protocol run on an
