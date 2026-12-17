@@ -47,16 +47,23 @@ sg_segment_watershed <- function(image,
   stopifnot(inherits(image, "sg_image"))
   seed_method <- match.arg(seed_method)
   expand_method <- match.arg(expand_method)
-  channel <- as.integer(channel)
+  channel <- .sg_whole(channel)
   min_distance <- as.integer(min_distance)
   expand_pixels <- as.integer(expand_pixels)
 
   ch <- .extract_channel(image, channel)
 
-  # Membrane surface for watershed
   if (!is.null(membrane_channel)) {
-    membrane_channel <- as.integer(membrane_channel)
+    membrane_channel <- .sg_whole(membrane_channel)
     surface <- .extract_channel(image, membrane_channel)
+  }
+  channels <- c(channel, membrane_channel)
+  valid <- .sg_support(image, channels) & is.finite(ch)
+  if (!is.null(membrane_channel)) valid <- valid & is.finite(surface)
+  if (!any(valid)) .sg_abort("No usable intensity support.")
+  ch[!valid] <- NA_real_
+  if (!is.null(membrane_channel)) {
+    surface[!valid] <- NA_real_
   } else {
     rng <- range(ch, na.rm = TRUE)
     surface <- if (rng[2] - rng[1] > 0) {
@@ -68,6 +75,7 @@ sg_segment_watershed <- function(image,
 
   # --- Generate seeds -----------------------------------------------------
   foreground <- .watershed_foreground(ch)
+  foreground[!valid] <- 0L
   seeds <- .watershed_seeds(ch, method = seed_method, h = h,
                             min_distance = min_distance,
                             foreground = foreground)
@@ -82,9 +90,9 @@ sg_segment_watershed <- function(image,
   # --- Expansion ----------------------------------------------------------
   if (expand_pixels > 0L) {
     if (expand_method == "voronoi") {
-      labels <- .voronoi_propagate_r(labels, expand_max = expand_pixels)
+      labels <- .voronoi_propagate_r(labels, mask = valid, expand_max = expand_pixels)
     } else {
-      labels <- .dilate_labels(labels, expand_pixels)
+      labels <- .dilate_labels(labels, expand_pixels, valid)
     }
   }
 
@@ -96,9 +104,12 @@ sg_segment_watershed <- function(image,
 
   new_sg_mask(
     labels = labels,
+    image_id = image$id, origin = image$origin, plane = image$plane,
+    provenance = .sg_segmentation_provenance(image, channels, valid),
     model_info = list(
-      method = "watershed",
+      method = "watershed", channel = channel, membrane_channel = membrane_channel,
       seed_method = seed_method,
+      min_distance = min_distance,
       h = h,
       expand_method = expand_method,
       expand_pixels = expand_pixels
@@ -366,14 +377,14 @@ sg_segment_propagate <- function(image,
 
 #' Dilate labelled regions
 #' @noRd
-.dilate_labels <- function(labels, n_pixels) {
+.dilate_labels <- function(labels, n_pixels, valid = NULL) {
   for (iter in seq_len(n_pixels)) {
     nr <- nrow(labels)
     nc <- ncol(labels)
     new_labels <- labels
     for (i in seq_len(nr)) {
       for (j in seq_len(nc)) {
-        if (labels[i, j] != 0L) next
+        if (labels[i, j] != 0L || (!is.null(valid) && !valid[i, j])) next
         neighbors <- integer(0)
         if (i > 1L && labels[i - 1L, j] > 0L) {
           neighbors <- c(neighbors, labels[i - 1L, j])
