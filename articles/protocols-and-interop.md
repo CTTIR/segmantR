@@ -291,7 +291,7 @@ list.files(dest)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson"
 bundle$bundle_digest
-#> [1] "sha256:19b3890489256f7b1bac2afe73a5a91c15f90334140ac7344f44dc4f720e732f"
+#> [1] "sha256:ef6d969a7660f170dc8d384da54fe828671ac6b6bff827d7ed86834beb2d1492"
 ```
 
 Imports verify integrity, schema, dtype, orientation, plane, legend and
@@ -484,3 +484,41 @@ vapply(caps$profiles, function(p) p$status, character(1))
 
 See `system.file("interop", "INTEROP.md", package = "segmantR")` for the
 full contract, migration notes and security boundaries.
+
+## Compare foreground over time
+
+A change in projected foreground may reflect motion or a different
+sensor view. For a diagnostic on a fixed grid, compare the same
+segmentation settings on the intersection of valid pixels. Here a
+synthetic pair of consecutive frames uses the two signals from the
+example above. Each frame has its own mask and recorded capture time.
+
+``` r
+
+pair <- block
+pair$frames <- data.frame(
+  frame_id = c("demo-a", "demo-b"), slot = 1:2, time = c(0, 0.1),
+  acquisition_id = "demo", sequence_id = "take-1",
+  clock_id = "device", segment = 1L, timing_quality = c("start", "ordered")
+)
+masks <- lapply(pair$frames$slot, function(slot) {
+  sg_segment_threshold(
+    sg_from_hsi_block(pair, slot), channel = 1L, min_area = 5L,
+    morphology = list(open = 0L, fill_holes = FALSE)
+  )
+})
+agreement <- sg_temporal_consistency(
+  pair, masks, min_coverage = 0.95, max_interval = 0.15
+)
+agreement[c("status", "common", "excluded", "dice", "changed_fraction")]
+#>   status common excluded      dice changed_fraction
+#> 1     ok   1932       12 0.3782506        0.1361284
+check_hsi(agreement$status == "ok", agreement$excluded == 12L)
+```
+
+Choosing a threshold after looking at disagreement biases the
+comparison. Specify timing and coverage limits in the study protocol and
+retain every unscored pair in the denominator when summarising
+availability. A missing mask is represented by a `NULL` entry in the
+list. Never renumber original slots to bridge a gap. Assess object
+identity and anatomical accuracy with separate reference annotations.

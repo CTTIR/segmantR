@@ -57,5 +57,5 @@ task <- sg_create_annotation_task(img, n_patches = 4L, patch_size = 32L)
 print(task)
 #> <sg_annotation_task>
 #> Patches: 4 (32 x 32 px)
-#> Created: 2026-12-16 23:13:26
+#> Created: 2026-12-17 12:56:31
 ```

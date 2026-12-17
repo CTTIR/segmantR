@@ -20,6 +20,8 @@ Create, read and inspect images, and synthetic example data.
   [`sg_instance_proposals()`](https://cttir.github.io/segmantR/reference/sg_from_hsi_block.md)
   : Exchange a bounded spectral plane and its per-frame instance
   proposals
+- [`sg_temporal_consistency()`](https://cttir.github.io/segmantR/reference/sg_temporal_consistency.md)
+  : Measure foreground agreement between adjacent spectral frames
 - [`sg_envi_info()`](https://cttir.github.io/segmantR/reference/sg_envi_info.md)
   : Read and validate an ENVI header without reading pixel data
 - [`sg_image_channels()`](https://cttir.github.io/segmantR/reference/sg_image_channels.md)

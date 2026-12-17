@@ -353,7 +353,7 @@ and a SHA-256 inventory.</p>
 <span><span class="co">#&gt; [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        </span></span>
 <span><span class="co">#&gt; [5] "measurements.csv" "objects.geojson"</span></span>
 <span><span class="va">bundle</span><span class="op">$</span><span class="va">bundle_digest</span></span>
-<span><span class="co">#&gt; [1] "sha256:19b3890489256f7b1bac2afe73a5a91c15f90334140ac7344f44dc4f720e732f"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "sha256:ef6d969a7660f170dc8d384da54fe828671ac6b6bff827d7ed86834beb2d1492"</span></span></code></pre></div>
 <p>Imports verify integrity, schema, dtype, orientation, plane, legend
 and the agreement between GeoJSON and TIFF, and return a
 <strong>staged</strong> mask:</p>
@@ -520,6 +520,43 @@ results:</p>
 <p>See
 <code>system.file("interop", "INTEROP.md", package = "segmantR")</code>
 for the full contract, migration notes and security boundaries.</p>
+</div>
+<div class="section level2">
+<h2 id="compare-foreground-over-time">Compare foreground over time<a class="anchor" aria-label="anchor" href="#compare-foreground-over-time"></a>
+</h2>
+<p>A change in projected foreground may reflect motion or a different
+sensor view. For a diagnostic on a fixed grid, compare the same
+segmentation settings on the intersection of valid pixels. Here a
+synthetic pair of consecutive frames uses the two signals from the
+example above. Each frame has its own mask and recorded capture
+time.</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">pair</span> <span class="op">&lt;-</span> <span class="va">block</span></span>
+<span><span class="va">pair</span><span class="op">$</span><span class="va">frames</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  frame_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"demo-a"</span>, <span class="st">"demo-b"</span><span class="op">)</span>, slot <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.1</span><span class="op">)</span>,</span>
+<span>  acquisition_id <span class="op">=</span> <span class="st">"demo"</span>, sequence_id <span class="op">=</span> <span class="st">"take-1"</span>,</span>
+<span>  clock_id <span class="op">=</span> <span class="st">"device"</span>, segment <span class="op">=</span> <span class="fl">1L</span>, timing_quality <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"start"</span>, <span class="st">"ordered"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">masks</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">pair</span><span class="op">$</span><span class="va">frames</span><span class="op">$</span><span class="va">slot</span>, <span class="kw">function</span><span class="op">(</span><span class="va">slot</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/sg_segment_threshold.html">sg_segment_threshold</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="../reference/sg_from_hsi_block.html">sg_from_hsi_block</a></span><span class="op">(</span><span class="va">pair</span>, <span class="va">slot</span><span class="op">)</span>, channel <span class="op">=</span> <span class="fl">1L</span>, min_area <span class="op">=</span> <span class="fl">5L</span>,</span>
+<span>    morphology <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>open <span class="op">=</span> <span class="fl">0L</span>, fill_holes <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">agreement</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_temporal_consistency.html">sg_temporal_consistency</a></span><span class="op">(</span></span>
+<span>  <span class="va">pair</span>, <span class="va">masks</span>, min_coverage <span class="op">=</span> <span class="fl">0.95</span>, max_interval <span class="op">=</span> <span class="fl">0.15</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">agreement</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"common"</span>, <span class="st">"excluded"</span>, <span class="st">"dice"</span>, <span class="st">"changed_fraction"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   status common excluded      dice changed_fraction</span></span>
+<span><span class="co">#&gt; 1     ok   1932       12 0.3782506        0.1361284</span></span>
+<span><span class="fu">check_hsi</span><span class="op">(</span><span class="va">agreement</span><span class="op">$</span><span class="va">status</span> <span class="op">==</span> <span class="st">"ok"</span>, <span class="va">agreement</span><span class="op">$</span><span class="va">excluded</span> <span class="op">==</span> <span class="fl">12L</span><span class="op">)</span></span></code></pre></div>
+<p>Choosing a threshold after looking at disagreement biases the
+comparison. Specify timing and coverage limits in the study protocol and
+retain every unscored pair in the denominator when summarising
+availability. A missing mask is represented by a <code>NULL</code> entry
+in the list. Never renumber original slots to bridge a gap. Assess
+object identity and anatomical accuracy with separate reference
+annotations.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
