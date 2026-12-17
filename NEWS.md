@@ -1,5 +1,8 @@
 # segmantR (development version)
 
+* `sg_temporal_consistency()` compares foreground on shared spectral support
+  and retains gaps, timing boundaries and empty pairs in the report.
+  Threshold and watershed masks retain additional segmentation settings.
 * `sg_from_hsi_block()` verifies a supplied hypervideoR observation receipt
   before selecting channels or slots. Existing blocks without the field
   continue to use their existing checks.

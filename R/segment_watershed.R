@@ -109,6 +109,7 @@ sg_segment_watershed <- function(image,
     model_info = list(
       method = "watershed", channel = channel, membrane_channel = membrane_channel,
       seed_method = seed_method,
+      min_distance = min_distance,
       h = h,
       expand_method = expand_method,
       expand_pixels = expand_pixels

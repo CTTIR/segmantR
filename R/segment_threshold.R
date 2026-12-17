@@ -116,6 +116,7 @@ sg_segment_threshold <- function(image,
       method = paste0("threshold:", method),
       channel = channel,
       min_area = min_area,
+      morphology = morphology, block_size = block_size, offset = offset,
       max_area = max_area
     )
   )
