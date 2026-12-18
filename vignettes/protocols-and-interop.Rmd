@@ -43,11 +43,10 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 library(segmantR)
 ```
 
-This vignette walks through the reproducible, exchangeable side of
-segmantR: versioned segmentation protocols, the neutral interchange format,
-training datasets and model bundles, and the QuPath/StarDist adapter.
-Everything executed here runs in R alone; steps that need Python or QuPath
-are shown but not run.
+Reproducibility and data exchange in segmantR are illustrated using versioned
+segmentation protocols, the neutral interchange format, training datasets and
+model bundles, and the QuPath/StarDist adapter. Everything executed here runs
+in R alone; steps that need Python or QuPath are shown but not run.
 
 ## 1. Standard protocols
 
@@ -240,8 +239,9 @@ list.files(dest)
 bundle$bundle_digest
 ```
 
-Imports verify integrity, schema, dtype, orientation, plane, legend and the
-agreement between GeoJSON and TIFF, and return a **staged** mask:
+On import, integrity, schema, dtype, orientation, plane, legend and agreement
+between GeoJSON and TIFF are verified. The resulting mask is returned as a
+**staged** mask:
 
 ```{r}
 imported <- sg_import_interchange(dest,
@@ -306,8 +306,9 @@ sg_mask_status(pred$mask)$status              # "staged"
 
 ## 4. QuPath and StarDist
 
-`sg_stardist_parameter_map()` shows how every protocol parameter maps to the
-QuPath StarDist extension, including what cannot be honoured:
+`sg_stardist_parameter_map()` documents the correspondence between each
+protocol parameter and the QuPath StarDist extension, including parameters
+that cannot be honoured:
 
 ```{r}
 map <- sg_stardist_parameter_map("stardist.2d.v1", "qupath",
@@ -360,10 +361,10 @@ full contract, migration notes and security boundaries.
 ## Compare foreground over time
 
 A change in projected foreground may reflect motion or a different sensor
-view. For a diagnostic on a fixed grid, compare the same segmentation
-settings on the intersection of valid pixels. Here a synthetic pair of
-consecutive frames uses the two signals from the example above. Each frame
-has its own mask and recorded capture time.
+view. For a diagnostic on a fixed grid, compare the same segmentation settings
+on the intersection of valid pixels. The two signals described above are used
+to construct a synthetic pair of consecutive frames. Each frame has its own
+mask and recorded capture time.
 
 ```{r temporal-support, message=FALSE}
 pair <- block
