@@ -14,11 +14,11 @@ library(segmantR)
 #> Optional backends are checked when used; see sg_interchange_capabilities().
 ```
 
-This vignette walks through the reproducible, exchangeable side of
-segmantR: versioned segmentation protocols, the neutral interchange
-format, training datasets and model bundles, and the QuPath/StarDist
-adapter. Everything executed here runs in R alone; steps that need
-Python or QuPath are shown but not run.
+Reproducibility and data exchange in segmantR are illustrated using
+versioned segmentation protocols, the neutral interchange format,
+training datasets and model bundles, and the QuPath/StarDist adapter.
+Everything executed here runs in R alone; steps that need Python or
+QuPath are shown but not run.
 
 ## 1. Standard protocols
 
@@ -291,11 +291,12 @@ list.files(dest)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson"
 bundle$bundle_digest
-#> [1] "sha256:c97e31191588785e584300b71043f42dae8980e3e376d195f4e2b1221cc35106"
+#> [1] "sha256:1e7c0547de7fa19316516c0332605fc9a5995de3bca0e39ee886573c932cb3d0"
 ```
 
-Imports verify integrity, schema, dtype, orientation, plane, legend and
-the agreement between GeoJSON and TIFF, and return a **staged** mask:
+On import, integrity, schema, dtype, orientation, plane, legend and
+agreement between GeoJSON and TIFF are verified. The resulting mask is
+returned as a **staged** mask:
 
 ``` r
 
@@ -398,8 +399,8 @@ sg_mask_status(pred$mask)$status              # "staged"
 ## 4. QuPath and StarDist
 
 [`sg_stardist_parameter_map()`](https://cttir.github.io/segmantR/reference/sg_stardist_parameter_map.md)
-shows how every protocol parameter maps to the QuPath StarDist
-extension, including what cannot be honoured:
+documents the correspondence between each protocol parameter and the
+QuPath StarDist extension, including parameters that cannot be honoured:
 
 ``` r
 
@@ -489,9 +490,10 @@ full contract, migration notes and security boundaries.
 
 A change in projected foreground may reflect motion or a different
 sensor view. For a diagnostic on a fixed grid, compare the same
-segmentation settings on the intersection of valid pixels. Here a
-synthetic pair of consecutive frames uses the two signals from the
-example above. Each frame has its own mask and recorded capture time.
+segmentation settings on the intersection of valid pixels. The two
+signals described above are used to construct a synthetic pair of
+consecutive frames. Each frame has its own mask and recorded capture
+time.
 
 ``` r
 

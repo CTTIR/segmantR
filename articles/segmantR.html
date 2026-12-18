@@ -115,10 +115,10 @@
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/CTTIR/segmantR" class="external-link">segmantR</a></span><span class="op">)</span></span>
 <span><span class="co">#&gt; segmantR v0.3.0 -- Cell Segmentation with Human-in-the-Loop</span></span>
 <span><span class="co">#&gt; Optional backends are checked when used; see sg_interchange_capabilities().</span></span></code></pre></div>
-<p>This vignette segments a small synthetic fluorescence image, measures
-the cells, compares the result with a reference mask and draws the
-standard figures. Everything here runs in R alone: no Python, QuPath or
-Bioconductor package is needed. The deep learning backends, protocols
+<p>A small synthetic fluorescence image is segmented and the cells are
+measured. The result is compared with a reference mask and the standard
+figures are prepared. Everything here runs in R alone: no Python, QuPath
+or Bioconductor package is needed. The deep learning backends, protocols
 and exchange formats are covered in
 <code><a href="../articles/protocols-and-interop.html">vignette("protocols-and-interop")</a></code>.</p>
 <div class="section level2">
@@ -127,9 +127,9 @@ and exchange formats are covered in
 <p>An <code>sg_image</code> holds pixels as a
 <code>[row, column, channel]</code> array with channel names; an
 <code>sg_mask</code> holds an integer label matrix in which 0 is
-background and every positive value is one cell.
-<code><a href="../reference/sg_read_image.html">sg_read_image()</a></code> reads image files; here the built-in
-synthetic example is used.</p>
+background and every positive value is one cell. Image files are read
+with <code><a href="../reference/sg_read_image.html">sg_read_image()</a></code>. The present analysis uses the
+supplied synthetic example.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">img</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_example_image.html">sg_example_image</a></span><span class="op">(</span><span class="st">"fluorescence_nuclei"</span><span class="op">)</span></span>
 <span><span class="va">img</span></span>
@@ -177,9 +177,9 @@ options use the same seed rule.</p>
 <div class="section level2">
 <h2 id="measure">Measure<a class="anchor" aria-label="anchor" href="#measure"></a>
 </h2>
-<p><code><a href="../reference/sg_extract_features.html">sg_extract_features()</a></code> returns one row per cell.
-Intensity columns are named after the channel, here
-<code>DAPI</code>.</p>
+<p><code><a href="../reference/sg_extract_features.html">sg_extract_features()</a></code> returns one row per cell. The name
+of each intensity column corresponds to that of the channel, in this
+case <code>DAPI</code>.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">feat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_extract_features.html">sg_extract_features</a></span><span class="op">(</span><span class="va">img</span>, <span class="va">otsu</span>,</span>
 <span>                            features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"intensity"</span>, <span class="st">"morphology"</span><span class="op">)</span><span class="op">)</span></span>
@@ -251,8 +251,8 @@ same way:</p>
 <p>A high overlap score can hide an unobserved part of the image.
 Suppose a scan loses the left quarter of its columns. Evaluate the same
 prediction on the remaining footprint and report its denominator
-alongside Dice. The hand calculation below counts foreground pixels only
-where both images are available.</p>
+alongside Dice. For the manual calculation, foreground pixels are
+counted only at positions where both images are available.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">check_mask</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/all.html" class="external-link">all</a></span><span class="op">(</span><span class="va">...</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
@@ -298,8 +298,8 @@ The same predicted objects can yield different scores when coverage
 changes.
 </p>
 </div>
-<p>Keep a candidate staged while inspecting it. Here a deliberate label
-change simulates an intervening edit. The original revision can no
+<p>Keep a candidate staged while inspecting it. An intervening edit is
+simulated by deliberately changing a label. The original revision can no
 longer authorise a review.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">staged</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_mask_review.html">sg_stage_mask</a></span><span class="op">(</span><span class="va">otsu</span>, source <span class="op">=</span> <span class="st">"synthetic threshold"</span><span class="op">)</span></span>

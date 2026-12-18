@@ -74,5 +74,5 @@ list.files(out$path)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson" 
 out$bundle_digest
-#> [1] "sha256:6b67780b236c3a77d70466810b5f12425c56740e3413f9e730b62d9c60d53878"
+#> [1] "sha256:a7b02810d8890b0af49367c19c18abece2976b088901a0d8b843e9752583dd21"
 ```

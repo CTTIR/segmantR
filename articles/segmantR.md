@@ -14,10 +14,10 @@ library(segmantR)
 #> Optional backends are checked when used; see sg_interchange_capabilities().
 ```
 
-This vignette segments a small synthetic fluorescence image, measures
-the cells, compares the result with a reference mask and draws the
-standard figures. Everything here runs in R alone: no Python, QuPath or
-Bioconductor package is needed. The deep learning backends, protocols
+A small synthetic fluorescence image is segmented and the cells are
+measured. The result is compared with a reference mask and the standard
+figures are prepared. Everything here runs in R alone: no Python, QuPath
+or Bioconductor package is needed. The deep learning backends, protocols
 and exchange formats are covered in
 [`vignette("protocols-and-interop")`](https://cttir.github.io/segmantR/articles/protocols-and-interop.md).
 
@@ -25,9 +25,10 @@ and exchange formats are covered in
 
 An `sg_image` holds pixels as a `[row, column, channel]` array with
 channel names; an `sg_mask` holds an integer label matrix in which 0 is
-background and every positive value is one cell.
-[`sg_read_image()`](https://cttir.github.io/segmantR/reference/sg_read_image.md)
-reads image files; here the built-in synthetic example is used.
+background and every positive value is one cell. Image files are read
+with
+[`sg_read_image()`](https://cttir.github.io/segmantR/reference/sg_read_image.md).
+The present analysis uses the supplied synthetic example.
 
 ``` r
 
@@ -95,8 +96,8 @@ by label.](segmantR_files/figure-html/comparison-1.png)
 ## Measure
 
 [`sg_extract_features()`](https://cttir.github.io/segmantR/reference/sg_extract_features.md)
-returns one row per cell. Intensity columns are named after the channel,
-here `DAPI`.
+returns one row per cell. The name of each intensity column corresponds
+to that of the channel, in this case `DAPI`.
 
 ``` r
 
@@ -195,8 +196,8 @@ sg_evaluate_segmentation(ws, reference,
 A high overlap score can hide an unobserved part of the image. Suppose a
 scan loses the left quarter of its columns. Evaluate the same prediction
 on the remaining footprint and report its denominator alongside Dice.
-The hand calculation below counts foreground pixels only where both
-images are available.
+For the manual calculation, foreground pixels are counted only at
+positions where both images are available.
 
 ``` r
 
@@ -250,8 +251,8 @@ pixels.](segmantR_files/figure-html/disagreement-1.png)
 The same predicted objects can yield different scores when coverage
 changes.
 
-Keep a candidate staged while inspecting it. Here a deliberate label
-change simulates an intervening edit. The original revision can no
+Keep a candidate staged while inspecting it. An intervening edit is
+simulated by deliberately changing a label. The original revision can no
 longer authorise a review.
 
 ``` r
