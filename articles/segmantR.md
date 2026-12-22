@@ -3,6 +3,9 @@
 ![segmantR logo](figures/logo.svg)![segmantR
 logo](figures/logo-dark.svg)
 
+The Zenodo DOI `10.5281/zenodo.21889962` is reserved for `segmantR` and
+will resolve after publication.
+
 **CTTIR · Hyperspectral imaging** ·
 [segmantR](https://github.com/CTTIR/segmantR) ·
 [Suite](https://github.com/CTTIR/hyperloom)

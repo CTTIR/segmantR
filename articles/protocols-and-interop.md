@@ -3,6 +3,9 @@
 ![segmantR logo](figures/logo.svg)![segmantR
 logo](figures/logo-dark.svg)
 
+The Zenodo DOI `10.5281/zenodo.21889962` is reserved for `segmantR` and
+will resolve after publication.
+
 **CTTIR · Hyperspectral imaging** ·
 [segmantR](https://github.com/CTTIR/segmantR) ·
 [Suite](https://github.com/CTTIR/hyperloom)
@@ -291,7 +294,7 @@ list.files(dest)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson"
 bundle$bundle_digest
-#> [1] "sha256:20820be009e1394204f7fab9e70f6fb8108963ef028c44dae29a8c5a7362f394"
+#> [1] "sha256:7ae91b05fc49346325c284243e77ad56216af3dd10cea71d22f0127d50a548bc"
 ```
 
 On import, integrity, schema, dtype, orientation, plane, legend and
