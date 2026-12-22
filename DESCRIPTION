@@ -4,7 +4,7 @@ Version: 0.3.0
 Authors@R:
     person("R.", "Heller", , "raban.heller@uni-ulm.de",
            role = c("aut", "cre", "cph"),
-      comment = c(affiliation = "Ulm University"))
+      comment = c(ORCID = "0000-0001-8006-9742", affiliation = "Ulm University"))
 Description: Cell segmentation for histology and multiplexed tissue imaging.
     Provides classical segmentation methods (adaptive thresholding,
     watershed, Voronoi propagation), wrappers through 'reticulate' for the

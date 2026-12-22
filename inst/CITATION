@@ -11,7 +11,8 @@ bibentry(
   bibtype = "Manual",
   title = "segmantR: Cell Segmentation for Histology with Human-in-the-Loop Training",
   author = person(
-    "R.", "Heller"
+    "R.", "Heller",
+                  comment = c(ORCID = "0000-0001-8006-9742")
   ),
   year = "2026",
   note = sprintf("R package version %s", vers),
