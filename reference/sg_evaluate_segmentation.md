@@ -41,7 +41,12 @@ sg_evaluate_segmentation(
 ## Value
 
 An `sg_eval` S3 object (a tibble with columns `metric` and `value`) with
-a custom print method.
+a custom print method. Masks must have matching origins and planes and
+compatible image identifiers. For instance metrics the `detection`
+attribute gives reference and predicted counts on shared support,
+matches at IoU \>= 0.5 for detection F1 and matches at IoU \> 0.5 for
+panoptic quality. A pair of empty masks scores one with zero matched
+objects.
 
 ## Details
 

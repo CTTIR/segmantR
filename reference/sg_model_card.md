@@ -38,8 +38,8 @@ sg_model_card(mdl)
 #> ── Model Card ──────────────────────────────────────────────────────────────────
 #> Backend: cellpose
 #> Base Model: cyto3
-#> Model Path: /tmp/RtmpE6axYo/model205d2658ba81/cellpose_weights
-#> Created: 2026-12-22 12:16:41
+#> Model Path: /tmp/RtmpYtyXV1/model205e61988479/cellpose_weights
+#> Created: 2026-12-24 22:10:16
 #> Metric: n_epochs: 100
 #> author: Test User
 #> tissue: lung

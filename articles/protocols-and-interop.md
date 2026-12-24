@@ -294,7 +294,7 @@ list.files(dest)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson"
 bundle$bundle_digest
-#> [1] "sha256:7ae91b05fc49346325c284243e77ad56216af3dd10cea71d22f0127d50a548bc"
+#> [1] "sha256:0779ce0a5d91687085784373913ea189f2c57ff2433aee730f9b801fb1920c51"
 ```
 
 On import, integrity, schema, dtype, orientation, plane, legend and

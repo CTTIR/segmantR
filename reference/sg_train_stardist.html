@@ -92,7 +92,8 @@ and an installation hint is signalled.</p>
 <span>  name <span class="op">=</span> <span class="st">"stardist_model"</span>,</span>
 <span>  model_card <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1L</span>,</span>
-<span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  require_validation <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -157,6 +158,14 @@ license, ...), see <code><a href="new_sg_trained_model.html">new_sg_trained_mode
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
 <dd><p>Logical; print progress.</p></dd>
 
+
+<dt id="arg-require-validation">require_validation<a class="anchor" aria-label="anchor" href="#arg-require-validation"></a></dt>
+<dd><p>Require at least one included validation tile
+before starting Python. Defaults to <code>TRUE</code>. Set to <code>FALSE</code> only for
+training-only experiments. With no validation tiles this explicitly
+reuses the training data for monitoring and threshold selection. The
+model card then reports the evaluation split as <code>"train"</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -165,6 +174,12 @@ manifest, runtime description and evaluation metrics (validation split
 thresholds when available). The model path contains saved configuration
 and weights, and the requested learning rate applies to both new models
 and fine-tuning.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>The manifest is checked across all groups. Only training and
+validation tile payloads are read. Use <code><a href="sg_validate_training_manifest.html">sg_validate_training_manifest()</a></code>
+on the prepared directory for a full integrity check including test data.</p>
     </div>
 
     <div class="section level2">

@@ -25,7 +25,8 @@ sg_train_stardist(
   name = "stardist_model",
   model_card = list(),
   seed = 1L,
-  verbose = TRUE
+  verbose = TRUE,
+  require_validation = TRUE
 )
 ```
 
@@ -90,6 +91,14 @@ sg_train_stardist(
 
   Logical; print progress.
 
+- require_validation:
+
+  Require at least one included validation tile before starting Python.
+  Defaults to `TRUE`. Set to `FALSE` only for training-only experiments.
+  With no validation tiles this explicitly reuses the training data for
+  monitoring and threshold selection. The model card then reports the
+  evaluation split as `"train"`.
+
 ## Value
 
 An `sg_trained_model` with backend `"stardist"`, the dataset manifest,
@@ -97,6 +106,14 @@ runtime description and evaluation metrics (validation split thresholds
 when available). The model path contains saved configuration and
 weights, and the requested learning rate applies to both new models and
 fine-tuning.
+
+## Details
+
+The manifest is checked across all groups. Only training and validation
+tile payloads are read. Use
+[`sg_validate_training_manifest()`](https://cttir.github.io/segmantR/reference/sg_validate_training_manifest.md)
+on the prepared directory for a full integrity check including test
+data.
 
 ## Examples
 

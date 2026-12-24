@@ -101,6 +101,8 @@ Per-cell measurements and agreement with a reference segmentation.
 
 - [`sg_extract_features()`](https://cttir.github.io/segmantR/reference/sg_extract_features.md)
   : Extract per-cell features from an image and mask
+- [`sg_extract_upper_mean()`](https://cttir.github.io/segmantR/reference/sg_extract_upper_mean.md)
+  : Measure the upper tail of one channel within each object
 - [`sg_evaluate_segmentation()`](https://cttir.github.io/segmantR/reference/sg_evaluate_segmentation.md)
   : Evaluate segmentation quality
 

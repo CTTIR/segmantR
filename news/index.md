@@ -2,6 +2,19 @@
 
 ## segmantR (development version)
 
+- [`sg_extract_upper_mean()`](https://cttir.github.io/segmantR/reference/sg_extract_upper_mean.md)
+  measures upper-tail intensities within each object, reporting ties,
+  available support and sparse label IDs. It recognises content-bound
+  masks and respects image and mask exclusions.
+- [`sg_train_stardist()`](https://cttir.github.io/segmantR/reference/sg_train_stardist.md)
+  requires a nonempty validation split by default. Training-only fits
+  require explicit permission via `require_validation = FALSE`. The
+  trainer checks the fitting tiles against their manifest, and leaves
+  test payloads unopened. Optimised StarDist thresholds survive model
+  packaging as numeric fields in the model card.
+- Dataset preparation and mask scoring reject incompatible frames.
+  Instance scores include detection counts and distinguish ties at IoU
+  0.5 from strict panoptic matches in the `detection` attribute.
 - [`sg_temporal_consistency()`](https://cttir.github.io/segmantR/reference/sg_temporal_consistency.md)
   compares foreground on shared spectral support and retains gaps,
   timing boundaries and empty pairs in the report. Threshold and
