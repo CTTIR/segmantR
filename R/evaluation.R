@@ -21,7 +21,11 @@
 #'   matches at IoU 0.5, \eqn{2TP / (2TP + FP + FN)}.
 #'
 #' @return An `sg_eval` S3 object (a tibble with columns `metric` and `value`)
-#'   with a custom print method.
+#'   with a custom print method. Masks must have matching origins and planes
+#'   and compatible image identifiers. For instance metrics the `detection`
+#'   attribute gives reference and predicted counts on shared support, matches
+#'   at IoU >= 0.5 for detection F1 and matches at IoU > 0.5 for panoptic
+#'   quality. A pair of empty masks scores one with zero matched objects.
 #' @export
 #' @examples
 #' pred_labels <- matrix(0L, nrow = 20, ncol = 20)
@@ -46,6 +50,12 @@ sg_evaluate_segmentation <- function(predicted, ground_truth,
   }
   if (!identical(dim(predicted$labels), dim(ground_truth$labels))) {
     cli::cli_abort("Predicted and ground truth masks must have the same dimensions.")
+  }
+  if (!identical(predicted$origin, ground_truth$origin) ||
+      !identical(predicted$plane, ground_truth$plane) ||
+      (!is.null(predicted$image_id) && !is.null(ground_truth$image_id) &&
+       !identical(predicted$image_id, ground_truth$image_id))) {
+    .sg_abort("Masks have incompatible image identities, origins or planes.")
   }
   metrics <- match.arg(metrics,
                        c("dice", "jaccard", "aji", "panoptic_quality",
@@ -129,6 +139,15 @@ sg_evaluate_segmentation <- function(predicted, ground_truth,
                                              value = f1_val))
   }
 
+  if (any(!metrics %in% c("dice", "jaccard"))) {
+    hits <- if (is.null(iou_matrix)) 0L else .sg_detection_hits(iou_matrix, 0.5)
+    attr(results, "detection") <- list(
+      reference = length(gt_ids), predicted = length(pred_ids),
+      matched = hits, missed = length(gt_ids) - hits,
+      false_positives = length(pred_ids) - hits,
+      matched_strict = sum(iou_matrix > 0.5)
+    )
+  }
   attr(results, "support") <- list(usable = sum(support), excluded = sum(!support),
     empty_reference = !any(gt_lab > 0L), empty_prediction = !any(pred_lab > 0L))
   class(results) <- c("sg_eval", class(results))
@@ -247,6 +266,19 @@ print.sg_eval <- function(x, ...) {
   sq * rq
 }
 
+#' One-to-one matches for detection thresholds of at least one half
+#' @noRd
+.sg_detection_hits <- function(iou_matrix, threshold) {
+  # At or above one half, an ambiguous pair can only be an exact split or
+  # merge into equal halves. Taking either half yields the same count.
+  matched_gt <- logical(ncol(iou_matrix))
+  for (pi in seq_len(nrow(iou_matrix))) {
+    best_gi <- which.max(iou_matrix[pi, ])
+    if (iou_matrix[pi, best_gi] >= threshold) matched_gt[best_gi] <- TRUE
+  }
+  sum(matched_gt)
+}
+
 #' Average Precision at IoU threshold
 #' @noRd
 .compute_ap_at_threshold <- function(iou_matrix, pred_ids, gt_ids, threshold) {
@@ -255,20 +287,9 @@ print.sg_eval <- function(x, ...) {
     return(0.0)
   }
 
-  tp <- 0L
-  matched_gt <- logical(length(gt_ids))
-
-  for (pi in seq_along(pred_ids)) {
-    best_gi <- which.max(iou_matrix[pi, ])
-    if (length(best_gi) > 0L && iou_matrix[pi, best_gi] >= threshold &&
-        !matched_gt[best_gi]) {
-      tp <- tp + 1L
-      matched_gt[best_gi] <- TRUE
-    }
-  }
-
+  tp <- .sg_detection_hits(iou_matrix, threshold)
   fp <- length(pred_ids) - tp
-  fn <- sum(!matched_gt)
+  fn <- length(gt_ids) - tp
 
   # Instance-segmentation AP at one IoU threshold, as reported by Cellpose
   # and StarDist: TP / (TP + FP + FN).
@@ -283,20 +304,9 @@ print.sg_eval <- function(x, ...) {
     return(0.0)
   }
 
-  matched_gt <- logical(length(gt_ids))
-  tp <- 0L
-
-  for (pi in seq_along(pred_ids)) {
-    best_gi <- which.max(iou_matrix[pi, ])
-    if (length(best_gi) > 0L && iou_matrix[pi, best_gi] >= threshold &&
-        !matched_gt[best_gi]) {
-      tp <- tp + 1L
-      matched_gt[best_gi] <- TRUE
-    }
-  }
-
+  tp <- .sg_detection_hits(iou_matrix, threshold)
   fp <- length(pred_ids) - tp
-  fn <- sum(!matched_gt)
+  fn <- length(gt_ids) - tp
 
   precision <- if (tp + fp > 0L) tp / (tp + fp) else 0
   recall <- if (tp + fn > 0L) tp / (tp + fn) else 0

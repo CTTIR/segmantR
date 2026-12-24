@@ -142,7 +142,7 @@ print.sg_asset_inventory <- function(x, ...) {
 #' @return List with `ok`, `problems`, `expected` (parsed inventory) and
 #'   `digest` of the recorded inventory.
 #' @noRd
-.sg_verify_inventory <- function(root) {
+.sg_verify_inventory <- function(root, files = NULL) {
   problems <- character(0)
   int_path <- file.path(root, "integrity.json")
   sum_path <- file.path(root, "checksums.sha256")
@@ -194,6 +194,15 @@ print.sg_asset_inventory <- function(x, ...) {
                 digest = digest))
   }
   actual <- setdiff(.sg_list_rel_files(root), .sg_inventory_files)
+  # A scoped training check never opens test payloads. The default still
+  # verifies all members, including files absent from the inventory.
+  if (!is.null(files)) {
+    if (!all(files %in% expected$path)) {
+      problems <- c(problems, "requested assets missing from inventory")
+    }
+    actual <- intersect(actual, files)
+    expected <- expected[expected$path %in% files, ]
+  }
   missing <- setdiff(expected$path, actual)
   extra <- setdiff(actual, expected$path)
   if (length(missing)) problems <- c(problems, paste("missing file:", missing))

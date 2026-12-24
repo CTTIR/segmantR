@@ -17,7 +17,8 @@ sg_train_stardist(
   name = "stardist_model",
   model_card = list(),
   seed = 1L,
-  verbose = TRUE
+  verbose = TRUE,
+  require_validation = TRUE
 )
 }
 \arguments{
@@ -54,6 +55,12 @@ license, ...), see \code{\link[=new_sg_trained_model]{new_sg_trained_model()}}.}
 \item{seed}{Integer seed passed to the Python random number generators.}
 
 \item{verbose}{Logical; print progress.}
+
+\item{require_validation}{Require at least one included validation tile
+before starting Python. Defaults to \code{TRUE}. Set to \code{FALSE} only for
+training-only experiments. With no validation tiles this explicitly
+reuses the training data for monitoring and threshold selection. The
+model card then reports the evaluation split as \code{"train"}.}
 }
 \value{
 An \code{sg_trained_model} with backend \code{"stardist"}, the dataset
@@ -71,6 +78,11 @@ split must not be empty. Only then is the optional Python runtime
 (\code{stardist}, \code{tensorflow}, \code{csbdeep} through reticulate) checked; when it
 is missing an \code{sg_capability_error} with code \code{CAPABILITY_UNAVAILABLE}
 and an installation hint is signalled.
+}
+\details{
+The manifest is checked across all groups. Only training and
+validation tile payloads are read. Use \code{\link[=sg_validate_training_manifest]{sg_validate_training_manifest()}}
+on the prepared directory for a full integrity check including test data.
 }
 \examples{
 \donttest{

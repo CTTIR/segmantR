@@ -62,6 +62,7 @@ reference:
     desc: Per-cell measurements and agreement with a reference segmentation.
     contents:
       - sg_extract_features
+      - sg_extract_upper_mean
       - sg_evaluate_segmentation
   - title: Visualisation
     desc: Figures of images, masks, features and metrics as ggplot2 objects.

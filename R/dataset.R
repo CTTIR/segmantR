@@ -110,6 +110,11 @@ sg_dataset_manifest <- function(pairs, tile_size = 256L, overlap = 0L,
       .sg_abort("Pair {i}: image and mask dimensions differ.",
                 code = "DIMENSION_MISMATCH", details = list(pair = i))
     }
+    if (!identical(img$origin, msk$origin) || !identical(img$plane, msk$plane) ||
+        (!is.null(img$id) && !is.null(msk$image_id) && !identical(img$id, msk$image_id))) {
+      .sg_abort("Pair {i}: inconsistent image identity, origin or plane.",
+                details = list(pair = i))
+    }
     grp <- pr[[group_by]]
     if (is.null(grp) || length(grp) != 1L || is.na(grp) || !nzchar(grp)) {
       .sg_abort(
@@ -608,7 +613,18 @@ sg_validate_training_manifest <- function(x, mask_type = NULL,
     leaking <- names(per_group)[per_group > 1L]
     tile_split <- vapply(man$tiles, function(t) t$split, "")
     tile_src <- vapply(man$tiles, function(t) as.integer(t$source_index), 1L)
+    tile_ids <- vapply(man$tiles, function(t) t$tile_id, "")
+    if (anyDuplicated(tile_ids) || any(!tile_src %in% seq_along(man$sources))) {
+      .sg_abort("Duplicate tile identifiers or invalid source indices.")
+    }
     tile_mismatch <- which(tile_split != src_split[tile_src])
+    for (part in .sg_splits) {
+      expected_groups <- unique(src_group[src_split == part])
+      if (!setequal(unlist(man$split$groups[[part]]), expected_groups)) {
+        .sg_abort("Split leakage: group assignment differs from the sources.",
+                  code = "SPLIT_LEAKAGE")
+      }
+    }
     listed <- unlist(man$split$groups)
     dup_groups <- unique(listed[duplicated(listed)])
     if (length(leaking) || length(tile_mismatch) || length(dup_groups)) {

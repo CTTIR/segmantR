@@ -33,6 +33,15 @@
 #'   license, ...), see [new_sg_trained_model()].
 #' @param seed Integer seed passed to the Python random number generators.
 #' @param verbose Logical; print progress.
+#' @param require_validation Require at least one included validation tile
+#'   before starting Python. Defaults to `TRUE`. Set to `FALSE` only for
+#'   training-only experiments. With no validation tiles this explicitly
+#'   reuses the training data for monitoring and threshold selection. The
+#'   model card then reports the evaluation split as `"train"`.
+#'
+#' @details The manifest is checked across all groups. Only training and
+#'   validation tile payloads are read. Use [sg_validate_training_manifest()]
+#'   on the prepared directory for a full integrity check including test data.
 #'
 #' @return An `sg_trained_model` with backend `"stardist"`, the dataset
 #'   manifest, runtime description and evaluation metrics (validation split
@@ -59,7 +68,11 @@ sg_train_stardist <- function(training_data, base_model = NULL,
                               grid = c(2L, 2L), normalize = c(1, 99.8),
                               save_path = NULL, name = "stardist_model",
                               model_card = list(), seed = 1L,
-                              verbose = TRUE) {
+                              verbose = TRUE, require_validation = TRUE) {
+  if (!is.logical(require_validation) || length(require_validation) != 1L ||
+      is.na(require_validation) || !is.null(dim(require_validation))) {
+    .sg_abort("{.arg require_validation} must be TRUE or FALSE.")
+  }
   destination <- .sg_stardist_training_destination(save_path, name)
   for (value in list(n_epochs = n_epochs, steps_per_epoch = steps_per_epoch)) {
     if (!is.numeric(value) || is.complex(value) || is.object(value) ||
@@ -76,14 +89,27 @@ sg_train_stardist <- function(training_data, base_model = NULL,
   }
   ts <- .sg_as_training_set(training_data)
   man <- ts$manifest
-  sg_validate_training_manifest(if (is.null(ts$path)) man else ts$path,
-                                mask_type = "instance")
-  tiles <- .sg_training_tiles(ts)
+  if (!is.null(ts$path)) {
+    saved <- .sg_read_json(file.path(ts$path, "dataset_manifest.json"))
+    if (!identical(man$dataset_digest, saved$dataset_digest)) {
+      .sg_abort("Prepared dataset and supplied manifest differ.",
+                class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
+    }
+    man <- ts$manifest <- saved
+  }
+  sg_validate_training_manifest(man, mask_type = "instance")
+  tiles <- .sg_training_tiles(ts, splits = c("train", "validation"))
   train <- Filter(function(t) identical(t$split, "train"), tiles)
   valid <- Filter(function(t) identical(t$split, "validation"), tiles)
   if (length(train) == 0L) {
     .sg_abort("The training split contains no tiles.",
               code = "VALIDATION_FAILED")
+  }
+  if (!length(valid)) {
+    if (require_validation) {
+      .sg_abort("The validation split contains no included tiles.")
+    }
+    cli::cli_warn("No validation tiles. Training data will be reused for monitoring and threshold selection.")
   }
   for (t in c(train, valid)) {
     lab <- t$labels
@@ -173,7 +199,9 @@ sg_train_stardist <- function(training_data, base_model = NULL,
                       epochs = n_epochs, steps_per_epoch = steps_per_epoch)
   thresholds <- tryCatch({
     model$optimize_thresholds(vdata[[0]], vdata[[1]])
-    reticulate::py_to_r(model$thresholds)
+    # The backend returns a Python named tuple. Convert its mapping to
+    # ordinary R values so the model card can survive JSON packaging.
+    reticulate::py_to_r(model$thresholds$`_asdict`())
   }, error = function(e) NULL)
   loss <- tryCatch(unlist(reticulate::py_to_r(hist$history$loss)),
                    error = function(e) NULL)
@@ -195,9 +223,9 @@ sg_train_stardist <- function(training_data, base_model = NULL,
     input_value_semantics = man$value_semantics,
     normalization = list(method = "percentile", low = normalize[1],
                          high = normalize[2], scope = "tile"),
-    evaluation = if (is.null(thresholds)) list() else thresholds,
-    evaluation_split = if (length(valid)) "validation" else "train"
+    evaluation = if (is.null(thresholds)) list() else thresholds
   ), model_card)
+  card$evaluation_split <- if (length(valid)) "validation" else "train"
   model_dir <- file.path(save_path, name)
   weight_names <- unlist(lapply(c("train_checkpoint", "train_checkpoint_last"),
     function(key) reticulate::py_to_r(reticulate::py_get_attr(conf, key))))
@@ -241,23 +269,69 @@ sg_train_stardist <- function(training_data, base_model = NULL,
   )
 }
 
+#' Verify pixels after TIFF conversion of integers and single-channel arrays
+#' @noRd
+.sg_training_image_matches <- function(img, expected) {
+  if (identical(.sg_array_digest(img), expected)) return(TRUE)
+  if (is.matrix(img) &&
+      identical(.sg_array_digest(array(img, c(dim(img), 1L))), expected)) {
+    return(TRUE)
+  }
+  if (!is.integer(img) && all(is.finite(img)) &&
+      all(abs(img) <= .Machine$integer.max) && all(img == trunc(img))) {
+    storage.mode(img) <- "integer"
+    return(.sg_training_image_matches(img, expected))
+  }
+  FALSE
+}
+
 #' Included tiles with pixels and labels (from memory or disk)
 #' @noRd
-.sg_training_tiles <- function(ts) {
+.sg_training_tiles <- function(ts, splits = .sg_splits) {
   man <- ts$manifest
   out <- list()
-  for (t in man$tiles) {
-    if (isTRUE(t$excluded)) next
+  selected <- Filter(function(t) !isTRUE(t$excluded) && t$split %in% splits,
+                     man$tiles)
+  if (!is.null(ts$path)) {
+    paths <- unlist(lapply(selected, function(t) c(t$image_path, t$mask_path)))
+    if (length(paths) != 2L * length(selected) || anyDuplicated(paths)) {
+      .sg_abort("Missing or repeated training tile paths.")
+    }
+    if (file.exists(file.path(ts$path, "integrity.json")) ||
+        file.exists(file.path(ts$path, "checksums.sha256"))) {
+      inv <- .sg_verify_inventory(ts$path, files = c("dataset_manifest.json", paths))
+      if (!inv$ok) {
+        .sg_abort("Training dataset integrity check failed.",
+                  class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
+      }
+    }
+  }
+  for (t in selected) {
+    shape <- as.integer(c(t$height, t$width))
     if (!is.null(ts$path)) {
       img <- .sg_read_tiff(.sg_resolve_in_root(ts$path, t$image_path))$data
       lab_t <- .sg_read_tiff(.sg_resolve_in_root(ts$path, t$mask_path))
-      lab <- matrix(as.integer(lab_t$data), nrow(lab_t$data),
-                    ncol(lab_t$data))
+      lab <- .sg_labels_from_tiff(lab_t, shape, .sg_checklist())
+      pixels_ok <- .sg_training_image_matches(img, t$image_digest)
     } else {
       mem <- ts$tiles[[t$tile_id]]
-      if (is.null(mem)) next
+      if (is.null(mem) || !identical(mem$split, t$split)) {
+        .sg_abort("Missing or reassigned training tile {.val {t$tile_id}}.")
+      }
       img <- mem$image
       lab <- mem$labels
+      pixels_ok <- is.numeric(img) && identical(.sg_array_digest(img), t$image_digest)
+    }
+    if (!pixels_ok || !identical(dim(img)[1:2], shape) ||
+        !identical(dim(lab), shape) || !is.integer(lab) ||
+        !identical(.sg_array_digest(lab), t$mask_digest)) {
+      .sg_abort("Tile {.val {t$tile_id}} differs from the prepared dataset.",
+                class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
+    }
+    listed <- sort(vapply(t$objects, function(o) as.integer(o$label), 1L))
+    if (!identical(unname(listed), as.integer(.sg_label_ids(lab)))) {
+      .sg_abort("Tile {.val {t$tile_id}} has inconsistent object IDs.",
+                code = "LEGEND_INCOMPLETE")
     }
     out[[length(out) + 1L]] <- list(tile_id = t$tile_id, split = t$split,
                                     image = img, labels = lab)
