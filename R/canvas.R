@@ -83,6 +83,9 @@ sg_canvas <- function(image, mask = NULL, channel = 1L, tool = "pan",
       !identical(image$plane, mask$plane)) {
     .sg_abort("Canvas image and mask must have matching dimensions, identity, origin and plane.")
   }
+  if (!is.null(mask$provenance$hitl) || !is.null(mask$provenance$masque)) {
+    .sg_check_mask_source(image, mask)
+  }
 }
 
 #' Apply a cell canvas correction

@@ -18,7 +18,9 @@ and/or \code{mask}, or the path of an interchange bundle (imported as staged).}
 signal an \code{sg_capability_error}.}
 
 \item{...}{Options: \code{read_only} (logical, prevents changes to the workspace
-but allows downloads).}
+but allows downloads) and \code{training_pairs} (\code{NULL} by default, \code{list()}
+to start collecting or a list from \code{\link[=sg_hitl_add]{sg_hitl_add()}} to resume).
+Collection controls are unavailable in read-only mode.}
 }
 \value{
 A \code{shiny.appobj}.
@@ -34,11 +36,24 @@ confirmation, and export of a neutral interchange bundle.
 \details{
 With the optional packages \code{png} and \code{zip} (3.0.0 or later), the Masque
 panel exports the selected channel and the reviewed mask, falling back
-to the current candidate or an empty mask. Return the file to the same
-image and mask.
+to the current candidate or an empty mask. When both masks exist, you
+can explicitly select the candidate for either export. Keep the same
+image and source mask open for a return. A staged candidate must be
+reviewed or discarded before a new protocol run or image change.
 To import a standalone tablet document, start with an empty workspace.
 Every import is staged for review, including masks reviewed on the tablet.
 The app respects the existing Shiny upload limit.
+
+To collect reviewed training pairs, use a dedicated single-user session
+with \code{pairs <- shiny::runApp(sg_app(training_pairs = list()))}. Select the
+image channel, review the mask and assign a pseudonymous subject ID and
+split before adding each image. For a corrected review of a collected
+image, \strong{Replace collected review} uses \code{\link[=sg_hitl_replace]{sg_hitl_replace()}} to keep the
+original subject, split and channel. Clear the image to open another
+tablet file. Only one browser session can collect at a time.
+\strong{Finish and return pairs to R} stops the whole app and returns
+the collection to the caller. Save the pairs in R before training with
+\code{\link[=sg_hitl_train]{sg_hitl_train()}}. Closing the browser does not save the collection.
 }
 \examples{
 app <- sg_app(list(image = sg_example_image("fluorescence_nuclei")))

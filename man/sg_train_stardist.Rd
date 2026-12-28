@@ -35,13 +35,14 @@ Fine-tuning copies its configuration and weights into a new model under
 
 \item{learning_rate}{Adam learning rate.}
 
-\item{n_rays}{Number of radial directions for a new model. Fine-tuning
+\item{n_rays}{Number of radial directions (at least three) for a new model. Fine-tuning
 preserves the pretrained architecture.}
 
-\item{grid}{Subsampling grid (length 2) for a new model.}
+\item{grid}{Two positive powers of two for a new model's subsampling grid.}
 
-\item{normalize}{Percentiles (length 2) for per-tile normalisation,
-recorded in the model card.}
+\item{normalize}{Lower and upper percentiles from 0 to 100 for per-channel,
+per-tile normalisation. If the percentile limits coincide, use the
+observed range. Constant channels map to zero.}
 
 \item{save_path}{Directory for the trained model (default: a temporary
 directory).}
@@ -52,7 +53,7 @@ An existing model destination is rejected rather than overwritten.}
 \item{model_card}{Model card fields (purpose, data_domain, limitations,
 license, ...), see \code{\link[=new_sg_trained_model]{new_sg_trained_model()}}.}
 
-\item{seed}{Integer seed passed to the Python random number generators.}
+\item{seed}{Non-negative integer seed for Python, NumPy and TensorFlow.}
 
 \item{verbose}{Logical; print progress.}
 
@@ -83,6 +84,12 @@ and an installation hint is signalled.
 The manifest is checked across all groups. Only training and
 validation tile payloads are read. Use \code{\link[=sg_validate_training_manifest]{sg_validate_training_manifest()}}
 on the prepared directory for a full integrity check including test data.
+StarDist uses unsigned 16-bit instances to compute radial targets. For
+this computation each tile is numbered consecutively from one, up to
+65,535 objects. Original labels and the manifest remain unchanged.
+New models require complete tiles divisible by eight times the grid
+along each axis. Recorded training settings take precedence over any
+conflicting user-supplied model card fields.
 }
 \examples{
 \donttest{

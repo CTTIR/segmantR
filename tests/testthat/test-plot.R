@@ -310,3 +310,14 @@ test_that("mask plots keep a margin so that the legend is not clipped", {
     expect_true(all(margin > 0))
   }
 })
+
+test_that("the overlay rejects an incompatible field or fractional channel", {
+  image <- new_sg_image(matrix(seq_len(400), 20, 20), id = "first")
+  mask <- two_cell_mask()
+  expect_error(sg_plot_overlay(image, mask, channel = 1.2), "single channel")
+  mask$image_id <- "second"
+  expect_error(sg_plot_overlay(image, mask), class = "sg_conflict_error")
+  mask$image_id <- image$id
+  mask$origin$x <- 1
+  expect_error(sg_plot_overlay(image, mask), class = "sg_conflict_error")
+})

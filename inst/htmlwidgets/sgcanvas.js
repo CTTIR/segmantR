@@ -28,8 +28,21 @@ HTMLWidgets.widget({
     };
 
     function resize() {
-      var r = el.getBoundingClientRect();
-      canvas.width = r.width; canvas.height = r.height;
+      // Measure the drawing surface, excluding the widget border. Responsive
+      // columns change its width on rotation. Preserve the centre in image
+      // coordinates and the zoom relative to a fit of the complete image.
+      var r = canvas.getBoundingClientRect();
+      var w = Math.round(r.width), h = Math.round(r.height);
+      if (!w || !h) return;
+      if (w !== canvas.width || h !== canvas.height) {
+        var before = Math.min(canvas.width / state.imgW, canvas.height / state.imgH);
+        var scale = Math.min(w / state.imgW, h / state.imgH) / before;
+        state.zoom *= scale;
+        state.panX = w / 2 + (state.panX - canvas.width / 2) * scale;
+        state.panY = h / 2 + (state.panY - canvas.height / 2) * scale;
+        canvas.width = w;
+        canvas.height = h;
+      }
       render();
     }
 

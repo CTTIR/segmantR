@@ -73,6 +73,7 @@ reference:
     contents:
       - sg_create_annotation_task
       - sg_apply_corrections
+      - sg_hitl_add
       - sg_active_learning_loop
       - sg_prepare_training_data
       - sg_dataset_manifest

@@ -20,18 +20,19 @@
 #'   `save_path`/`name`, preserving the pretrained architecture and cache.
 #' @param n_epochs,steps_per_epoch Training length.
 #' @param learning_rate Adam learning rate.
-#' @param n_rays Number of radial directions for a new model. Fine-tuning
+#' @param n_rays Number of radial directions (at least three) for a new model. Fine-tuning
 #'   preserves the pretrained architecture.
-#' @param grid Subsampling grid (length 2) for a new model.
-#' @param normalize Percentiles (length 2) for per-tile normalisation,
-#'   recorded in the model card.
+#' @param grid Two positive powers of two for a new model's subsampling grid.
+#' @param normalize Lower and upper percentiles from 0 to 100 for per-channel,
+#'   per-tile normalisation. If the percentile limits coincide, use the
+#'   observed range. Constant channels map to zero.
 #' @param save_path Directory for the trained model (default: a temporary
 #'   directory).
 #' @param name Model name (one directory component below `save_path`).
 #'   An existing model destination is rejected rather than overwritten.
 #' @param model_card Model card fields (purpose, data_domain, limitations,
 #'   license, ...), see [new_sg_trained_model()].
-#' @param seed Integer seed passed to the Python random number generators.
+#' @param seed Non-negative integer seed for Python, NumPy and TensorFlow.
 #' @param verbose Logical; print progress.
 #' @param require_validation Require at least one included validation tile
 #'   before starting Python. Defaults to `TRUE`. Set to `FALSE` only for
@@ -42,6 +43,12 @@
 #' @details The manifest is checked across all groups. Only training and
 #'   validation tile payloads are read. Use [sg_validate_training_manifest()]
 #'   on the prepared directory for a full integrity check including test data.
+#' StarDist uses unsigned 16-bit instances to compute radial targets. For
+#' this computation each tile is numbered consecutively from one, up to
+#' 65,535 objects. Original labels and the manifest remain unchanged.
+#' New models require complete tiles divisible by eight times the grid
+#' along each axis. Recorded training settings take precedence over any
+#' conflicting user-supplied model card fields.
 #'
 #' @return An `sg_trained_model` with backend `"stardist"`, the dataset
 #'   manifest, runtime description and evaluation metrics (validation split
@@ -87,6 +94,33 @@ sg_train_stardist <- function(training_data, base_model = NULL,
       learning_rate <= 0) {
     cli::cli_abort("{.arg learning_rate} must be positive and finite.")
   }
+  numeric_arg <- function(x, n) {
+    is.numeric(x) && !is.complex(x) && !is.object(x) && is.null(dim(x)) &&
+      length(x) == n && all(is.finite(x))
+  }
+  if (!numeric_arg(seed, 1L) || seed < 0 || seed > .Machine$integer.max ||
+      seed != trunc(seed)) .sg_abort("Use a non-negative integer {.arg seed}.")
+  if (!numeric_arg(n_rays, 1L) || n_rays < 3 || n_rays > .Machine$integer.max ||
+      n_rays != trunc(n_rays)) .sg_abort("Use an integer {.arg n_rays} of at least three.")
+  if (!numeric_arg(grid, 2L) || any(grid < 1 | grid > .Machine$integer.max) ||
+      any(log2(grid) != floor(log2(grid)))) {
+    .sg_abort("Both {.arg grid} values must be positive powers of two.")
+  }
+  if (!numeric_arg(normalize, 2L) || normalize[1] < 0 ||
+      normalize[2] > 100 || normalize[1] >= normalize[2]) {
+    .sg_abort("Choose two increasing percentiles from 0 to 100 for {.arg normalize}.")
+  }
+  if (!is.list(model_card) || is.data.frame(model_card) ||
+      (length(model_card) && (is.null(names(model_card)) ||
+       any(!nzchar(names(model_card))) || anyDuplicated(names(model_card))))) {
+    .sg_abort("Provide a named {.arg model_card} list.")
+  }
+  metrics <- model_card[["evaluation"]] %||% list()
+  if (!is.list(metrics)) .sg_abort("Model card evaluation must be a list.")
+  if (!is.null(base_model) && (!is.character(base_model) ||
+      length(base_model) != 1L || is.na(base_model) || !nzchar(trimws(base_model)))) {
+    .sg_abort("Choose one pretrained {.arg base_model} or NULL.")
+  }
   ts <- .sg_as_training_set(training_data)
   man <- ts$manifest
   if (!is.null(ts$path)) {
@@ -111,9 +145,16 @@ sg_train_stardist <- function(training_data, base_model = NULL,
     }
     cli::cli_warn("No validation tiles. Training data will be reused for monitoring and threshold selection.")
   }
+  if (is.null(base_model) && any(man$tile_size %% (8 * grid) != 0)) {
+    .sg_abort("StarDist tile size must be divisible by eight times the grid along each axis.")
+  }
   for (t in c(train, valid)) {
     lab <- t$labels
-    if (!is.integer(lab) || any(lab < 0L)) {
+    if (any(dim(lab) != man$tile_size) || any(!is.finite(t$image)) ||
+        (if (is.matrix(t$image)) 1L else dim(t$image)[3L]) != length(man$channels)) {
+      .sg_abort("Training needs full-sized tiles with finite intensities and matching channels.")
+    }
+    if (!is.integer(lab) || anyNA(lab) || any(lab < 0L)) {
       .sg_abort("Tile {.val {t$tile_id}} mask is not an integer label matrix.",
                 code = "DTYPE_MISMATCH")
     }
@@ -125,8 +166,8 @@ sg_train_stardist <- function(training_data, base_model = NULL,
                 code = "NOT_INSTANCE_MASK")
     }
   }
-  stopifnot(length(grid) == 2L, length(normalize) == 2L,
-            normalize[1] < normalize[2])
+  train_labels <- lapply(train, function(t) .sg_stardist_labels(t$labels))
+  valid_labels <- lapply(valid, function(t) .sg_stardist_labels(t$labels))
   n_epochs <- as.integer(n_epochs)
   steps_per_epoch <- as.integer(steps_per_epoch)
   n_rays <- as.integer(n_rays)
@@ -140,17 +181,29 @@ sg_train_stardist <- function(training_data, base_model = NULL,
   save_path <- destination$save_path
 
   np <- reticulate::import("numpy", convert = FALSE)
-  models <- reticulate::import("stardist.models", convert = FALSE)
-  csb <- reticulate::import("csbdeep.utils")
-  reticulate::py_set_seed(as.integer(seed))
+  models <- tryCatch(reticulate::import("stardist.models", convert = FALSE),
+                     error = function(e) .sg_abort_unavailable(
+                       "StarDist training", status$install_hint,
+                       details = list(reason = "stardist.models import failed")
+                     ))
+  tf <- reticulate::import("tensorflow", convert = FALSE)
+  if (reticulate::py_has_attr(tf$keras$utils, "set_random_seed")) {
+    tf$keras$utils$set_random_seed(as.integer(seed))
+  } else {
+    reticulate::py_set_seed(as.integer(seed))
+    tf$random$set_seed(as.integer(seed))
+  }
   to_np_image <- function(a) {
     if (length(dim(a)) == 2L) a <- array(a, dim = c(dim(a), 1L))
-    x <- np$array(a, dtype = np$float32)
-    csb$normalize(x, normalize[1], normalize[2], axis = c(0L, 1L))
+    storage.mode(a) <- "double"
+    for (k in seq_len(dim(a)[3L])) {
+      a[, , k] <- .sg_stardist_normalize(a[, , k], normalize)
+    }
+    np$array(a, dtype = np$float32)
   }
   to_np_mask <- function(l) np$array(l, dtype = np$int32)
   x_tr <- lapply(train, function(t) to_np_image(t$image))
-  y_tr <- lapply(train, function(t) to_np_mask(t$labels))
+  y_tr <- lapply(train_labels, to_np_mask)
   n_ch <- length(man$channels)
   if (verbose) {
     cli::cli_inform(c("i" = "Training StarDist on {length(train)} tile{?s} ({length(valid)} validation)."))
@@ -180,18 +233,21 @@ sg_train_stardist <- function(training_data, base_model = NULL,
     cli::cli_abort("Could not create the StarDist output directory.")
   }
   save_path <- normalizePath(save_path, mustWork = TRUE)
-  model <- models$StarDist2D(conf, name = name, basedir = save_path)
+  staging <- tempfile(".sg-training-", tmpdir = save_path)
+  if (!dir.create(staging, mode = "0700")) .sg_abort("Could not stage StarDist training.")
+  on.exit(unlink(staging, recursive = TRUE, expand = FALSE), add = TRUE)
+  model <- models$StarDist2D(conf, name = name, basedir = staging)
   if (!is.null(pretrained)) {
     model$keras_model$set_weights(pretrained$keras_model$get_weights())
     initial_thresholds <- pretrained$thresholds$`_asdict`()
     model$thresholds <- initial_thresholds
     jsonlite::write_json(reticulate::py_to_r(initial_thresholds),
-                         file.path(save_path, name, "thresholds.json"),
+                         file.path(staging, name, "thresholds.json"),
                          auto_unbox = TRUE)
   }
   vdata <- if (length(valid)) {
     reticulate::tuple(lapply(valid, function(t) to_np_image(t$image)),
-                      lapply(valid, function(t) to_np_mask(t$labels)))
+                      lapply(valid_labels, to_np_mask))
   } else {
     reticulate::tuple(x_tr, y_tr)
   }
@@ -205,6 +261,9 @@ sg_train_stardist <- function(training_data, base_model = NULL,
   }, error = function(e) NULL)
   loss <- tryCatch(unlist(reticulate::py_to_r(hist$history$loss)),
                    error = function(e) NULL)
+  if (!is.numeric(loss) || length(loss) != n_epochs || any(!is.finite(loss))) {
+    .sg_abort("StarDist did not return a finite training loss for each epoch.")
+  }
   py_modules <- lapply(c(stardist = "stardist", tensorflow = "tensorflow",
                          csbdeep = "csbdeep", numpy = "numpy"), function(m) {
     tryCatch(as.character(reticulate::import(m)$`__version__`),
@@ -216,26 +275,28 @@ sg_train_stardist <- function(training_data, base_model = NULL,
                            reticulate::py_config()$version),
                            error = function(e) NULL),
                          modules = py_modules)
-  card <- utils::modifyList(list(
-    purpose = "Nucleus instance segmentation",
-    channels = man$channels,
-    target_pixel_size_um = man$pixel_size$x,
-    input_value_semantics = man$value_semantics,
-    normalization = list(method = "percentile", low = normalize[1],
-                         high = normalize[2], scope = "tile"),
-    evaluation = if (is.null(thresholds)) list() else thresholds
-  ), model_card)
+  card <- model_card
+  card$purpose <- card$purpose %||% "Nucleus instance segmentation"
+  card$channels <- man$channels
+  card$target_pixel_size_um <- man$pixel_size$x
+  card$input_value_semantics <- man$value_semantics
+  card$normalization <- list(method = "percentile", low = normalize[1],
+                             high = normalize[2], scope = "tile")
+  metrics$prob <- thresholds$prob
+  metrics$nms <- thresholds$nms
+  card$evaluation <- metrics
   card$evaluation_split <- if (length(valid)) "validation" else "train"
-  model_dir <- file.path(save_path, name)
+  model_dir <- file.path(staging, name)
   weight_names <- unlist(lapply(c("train_checkpoint", "train_checkpoint_last"),
     function(key) reticulate::py_to_r(reticulate::py_get_attr(conf, key))))
   weight_paths <- file.path(model_dir, weight_names)
-  if (!file.exists(file.path(model_dir, "config.json")) ||
-      !any(file.exists(weight_paths) & !dir.exists(weight_paths))) {
+  if (!isTRUE(file.size(file.path(model_dir, "config.json")) > 0) ||
+      !any(file.size(weight_paths) > 0 & !dir.exists(weight_paths), na.rm = TRUE)) {
     cli::cli_abort("StarDist training did not save a configuration and weights file.")
   }
-  new_sg_trained_model(
-    model_path = model_dir,
+  target <- file.path(save_path, name)
+  fit <- new_sg_trained_model(
+    model_path = target,
     backend = "stardist",
     base_model = base_model %||% "none",
     training_metrics = list(n_epochs = n_epochs,
@@ -250,6 +311,13 @@ sg_train_stardist <- function(training_data, base_model = NULL,
     dataset_manifest = man,
     representation = "directory"
   )
+  fit$content_digest <- .sg_model_files_digest(model_dir)
+  if (file.exists(target) || isTRUE(nzchar(Sys.readlink(target), keepNA = TRUE)) ||
+      !file.rename(model_dir, target)) {
+    .sg_abort("Could not save StarDist weights to a new model directory.",
+              class = "sg_conflict_error", code = "DESTINATION_EXISTS")
+  }
+  fit
 }
 
 #' Coerce training input to an sg_training_set
@@ -347,7 +415,9 @@ sg_train_stardist <- function(training_data, base_model = NULL,
 #' backend is checked at the point of use, and the resulting mask is
 #' **staged** with the model digest in its provenance. Predictions never
 #' overwrite reviewed masks; use [sg_replace_mask()] to adopt a reviewed
-#' result explicitly.
+#' result explicitly. A StarDist model's saved percentile levels and
+#' detection thresholds are used unless overridden. Normalisation applies
+#' to the entire selected channel at prediction time.
 #'
 #' @param model An `sg_trained_model` or the path of a `.segmantR` archive
 #'   (loaded with integrity verification).
@@ -381,8 +451,22 @@ sg_predict_model <- function(model, image, ..., protocol = NULL,
   protocol <- protocol %||% switch(model$backend,
                                    stardist = "stardist.2d.v1",
                                    cellpose = "cellpose.2d.v1")
-  res <- sg_protocol_run(image, protocol, trained_model = model, ...,
-                         output = output)
+  args <- list(...)
+  if ("trained_model" %in% names(args)) {
+    .sg_abort("Pass the fitted model only once.")
+  }
+  if (identical(protocol, "stardist.2d.v1")) {
+    norm <- model$model_card$normalization
+    thresholds <- model$model_card[["evaluation"]]
+    defaults <- list(prob_thresh = thresholds[["prob"]], nms_thresh = thresholds[["nms"]])
+    if (identical(norm$method, "percentile")) {
+      defaults$normalize_low <- norm$low
+      defaults$normalize_high <- norm$high
+    }
+    for (nm in setdiff(names(defaults), names(args))) args[[nm]] <- defaults[[nm]]
+  }
+  res <- do.call(sg_protocol_run, c(list(image = image, protocol = protocol,
+                                         trained_model = model, output = output), args))
   add_digest <- function(mask) {
     if (is.null(mask)) return(mask)
     mask$provenance$model_digest <- model$bundle_digest %||%
@@ -420,8 +504,33 @@ sg_predict_model <- function(model, image, ..., protocol = NULL,
       (file.exists(save_path) && !dir.exists(save_path))) {
     cli::cli_abort("{.arg save_path} must name an output directory.")
   }
-  if (file.exists(file.path(save_path, name))) {
+  target <- file.path(save_path, name)
+  if (file.exists(target) || isTRUE(nzchar(Sys.readlink(target), keepNA = TRUE))) {
     cli::cli_abort("The requested StarDist model destination already exists; choose a new name or save_path.")
   }
   list(save_path = save_path, name = name)
+}
+
+# StarDist's radial target kernel converts labels to uint16. Remap only
+# working copies after validating the original tiles against the manifest.
+.sg_stardist_labels <- function(labels) {
+  ids <- .sg_label_ids(labels)
+  if (length(ids) > 65535L) {
+    .sg_abort("StarDist supports at most 65,535 instances per tile.",
+              code = "DTYPE_MISMATCH")
+  }
+  matrix(match(labels, ids, nomatch = 0L), nrow(labels), ncol(labels))
+}
+
+# Apply the same transform before conversion to float32 at fit and inference.
+.sg_stardist_normalize <- function(ch, percentiles) {
+  if (!all(is.finite(ch))) .sg_abort("StarDist requires finite intensities.")
+  q <- as.double(stats::quantile(ch, percentiles / 100, names = FALSE, type = 7))
+  if (q[2] == q[1]) q <- as.double(range(ch))
+  if (q[2] == q[1]) return(matrix(0, nrow(ch), ncol(ch)))
+  x <- (ch - q[1]) / (q[2] - q[1])
+  if (!is.finite(diff(q)) || !all(is.finite(x)) || any(abs(x) > 3.402823466e38)) {
+    .sg_abort("Normalised intensities exceed the StarDist float32 range.")
+  }
+  x
 }

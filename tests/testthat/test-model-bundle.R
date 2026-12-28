@@ -194,3 +194,13 @@ test_that("sg_predict_model runs through the protocol and stages the result", {
   expect_equal(run$record$delegate$arguments$custom_model_path,
                "<input:trained_model>")
 })
+
+test_that("relative model archives survive removal of the staging directory", {
+  withr::local_dir(withr::local_tempdir())
+  path <- "round-one.segmantR"
+  sg_package_model(make_bundle_model(savedmodel_dir()), path, overwrite = FALSE)
+  expect_true(file.exists(path))
+  expect_identical(sg_load_model(path, allow_legacy = FALSE)$integrity, "verified")
+  expect_error(sg_package_model(make_bundle_model(savedmodel_dir()), path,
+                                overwrite = FALSE), class = "sg_conflict_error")
+})

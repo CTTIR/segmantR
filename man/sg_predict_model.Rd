@@ -28,7 +28,9 @@ protocol (\code{stardist.2d.v1} or \code{cellpose.2d.v1}); the run goes through
 backend is checked at the point of use, and the resulting mask is
 \strong{staged} with the model digest in its provenance. Predictions never
 overwrite reviewed masks; use \code{\link[=sg_replace_mask]{sg_replace_mask()}} to adopt a reviewed
-result explicitly.
+result explicitly. A StarDist model's saved percentile levels and
+detection thresholds are used unless overridden. Normalisation applies
+to the entire selected channel at prediction time.
 }
 \examples{
 \donttest{

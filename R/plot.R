@@ -8,8 +8,8 @@
 #' a cell and its surroundings, so they stay sharp at any image size.
 #'
 #' @param image An `sg_image` object.
-#' @param mask An `sg_mask` object with the same height and width as
-#'   `image`, or `NULL` to show the image only.
+#' @param mask An `sg_mask` object with matching dimensions, origin, plane
+#'   and image binding, or `NULL` to show the image only.
 #' @param channel Integer, which channel to display (default `1L`).
 #' @param outline_color Character, colour for cell outlines, fills and labels
 #'   (default `"#FF00FF"`).
@@ -40,7 +40,8 @@ sg_plot_overlay <- function(image, mask = NULL, channel = 1L,
   if (!inherits(image, "sg_image")) {
     cli::cli_abort("{.arg image} must be an {.cls sg_image} object.")
   }
-  if (!is.numeric(channel) || length(channel) != 1L || is.na(channel)) {
+  if (!is.numeric(channel) || length(channel) != 1L || !is.finite(channel) ||
+      channel != trunc(channel) || channel < 1L || channel > .Machine$integer.max) {
     cli::cli_abort("{.arg channel} must be a single channel number.")
   }
   if (!is.numeric(fill_alpha) || length(fill_alpha) != 1L ||
@@ -76,6 +77,14 @@ sg_plot_overlay <- function(image, mask = NULL, channel = 1L,
         "{.arg mask} and {.arg image} must have the same height and width.",
         "x" = "The image is {nr} x {nc}, the mask is {nrow(mask$labels)} x {ncol(mask$labels)}."
       ))
+    }
+    if ((!is.null(mask$image_id) && !identical(mask$image_id, .sg_image_id(image))) ||
+        !identical(image$plane, mask$plane) || !identical(image$origin, mask$origin)) {
+      .sg_abort("The overlay mask belongs to a different image, plane or origin.",
+                class = "sg_conflict_error", code = "REVISION_CONFLICT")
+    }
+    if (!is.null(mask$provenance$hitl) || !is.null(mask$provenance$masque)) {
+      .sg_check_mask_source(image, mask)
     }
     labels <- .mask_select_labels(mask$labels, highlight)
 

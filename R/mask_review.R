@@ -171,9 +171,6 @@ sg_review_mask <- function(mask, reviewer = NULL, note = NULL,
   .sg_assert_mask(mask)
   review <- .sg_review(mask)
   current <- sg_mask_revision(mask)
-  if (review$status == "reviewed" && identical(review$revision, current)) {
-    return(mask)
-  }
   if (!is.null(expected_revision) && !identical(expected_revision, current)) {
     .sg_abort(
       c("The mask changed since it was inspected.",
@@ -181,6 +178,9 @@ sg_review_mask <- function(mask, reviewer = NULL, note = NULL,
       class = "sg_conflict_error", code = "REVISION_CONFLICT",
       details = list(expected = expected_revision, current = current)
     )
+  }
+  if (review$status == "reviewed" && identical(review$revision, current)) {
+    return(mask)
   }
   if (review$status != "draft" && is.null(expected_revision)) {
     .sg_abort(
@@ -211,9 +211,6 @@ sg_replace_mask <- function(current, replacement, expected_revision = NULL,
   stopifnot(is.logical(overwrite), length(overwrite) == 1L)
   cur_rev <- sg_mask_revision(current)
   new_rev <- sg_mask_revision(replacement)
-  if (identical(cur_rev, new_rev)) {
-    return(current)
-  }
   if (!identical(dim(current$labels), dim(replacement$labels))) {
     .sg_abort("Replacement mask has different dimensions.",
               code = "DIMENSION_MISMATCH",
@@ -227,6 +224,14 @@ sg_replace_mask <- function(current, replacement, expected_revision = NULL,
       details = list(expected = expected_revision, current = cur_rev)
     )
   }
+  if (!identical(current$plane, replacement$plane) ||
+      !identical(current$origin, replacement$origin) ||
+      (!is.null(current$image_id) && !is.null(replacement$image_id) &&
+       !identical(current$image_id, replacement$image_id))) {
+    .sg_abort("The replacement belongs to a different image, plane or origin.",
+              class = "sg_conflict_error", code = "REVISION_CONFLICT")
+  }
+  if (identical(cur_rev, new_rev)) return(current)
   if (.sg_review(current)$status == "reviewed") {
     if (is.null(expected_revision) || !isTRUE(overwrite)) {
       .sg_abort(
@@ -241,6 +246,8 @@ sg_replace_mask <- function(current, replacement, expected_revision = NULL,
   review <- .sg_review(out)
   review$status <- "staged"
   review$revision <- NA_character_
+  review$reviewed_at <- NA_character_
+  review$reviewer <- NA_character_
   review$parent_revision <- cur_rev
   review$history <- c(.sg_review(current)$history, list(list(
     status = "staged", revision = new_rev, at = .sg_utc_now(),
@@ -306,8 +313,10 @@ sg_replace_mask <- function(current, replacement, expected_revision = NULL,
         r$label <- nid
         r
       } else {
-        tibble::tibble(label = nid, object_id = NA_character_,
-                       class = NA_character_, name = NA_character_)
+        # Preserve the column types of optional measurements when splitting.
+        r <- old[NA_integer_, , drop = FALSE]
+        r$label <- nid
+        r
       }
     })
     leg <- do.call(rbind, rows)

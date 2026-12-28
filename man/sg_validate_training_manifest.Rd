@@ -18,7 +18,8 @@ directory or a \code{dataset_manifest.json} path.}
 \item{mask_type}{Optional mask type the consumer requires (e.g.
 \code{"instance"} for StarDist).}
 
-\item{check_files}{Logical; read and check tile files of a directory.}
+\item{check_files}{Logical. Check prepared tile payloads including the
+test split, either in memory or on disk.}
 
 \item{error}{Logical; signal the first failure instead of reporting it.}
 }

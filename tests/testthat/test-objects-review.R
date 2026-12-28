@@ -131,3 +131,31 @@ test_that("corrections keep object ids, remap the legend and stage the result", 
   expect_equal(sg_mask_status(out)$parent_revision, sg_mask_revision(m))
   expect_length(out$provenance$corrections, 1L)
 })
+
+test_that("a no-op cannot hide a stale decision or the wrong field", {
+  x <- sg_review_mask(new_sg_mask(matrix(1L, 3, 3), image_id = "one"))
+  expect_error(sg_review_mask(x, expected_revision = "old"), class = "sg_conflict_error")
+  expect_error(sg_replace_mask(x, x, expected_revision = "old"), class = "sg_conflict_error")
+  other <- x
+  other$image_id <- "two"
+  expect_error(sg_replace_mask(x, other), class = "sg_conflict_error")
+  other <- x
+  other$plane$t <- 3L
+  expect_error(sg_replace_mask(x, other), class = "sg_conflict_error")
+  y <- sg_review_mask(new_sg_mask(matrix(2L, 3, 3), image_id = "one"), reviewer = "Initial")
+  z <- sg_replace_mask(x, y, expected_revision = sg_mask_revision(x), overwrite = TRUE)
+  expect_identical(sg_mask_status(z)$status, "staged")
+  expect_true(is.na(z$review$reviewed_at))
+  expect_true(is.na(z$review$reviewer))
+})
+
+test_that("splitting a disconnected object preserves typed legend columns", {
+  m <- new_sg_mask(matrix(c(1L, 0L, 0L, 1L), 2),
+                   legend = data.frame(label = 1L, object_id = "known", score = 31L),
+                   status = "reviewed")
+  out <- sg_cleanup_labels(m, disconnected = "split", relabel = "none")
+  expect_identical(out$legend$score, c(31L, NA_integer_))
+  expect_identical(out$legend$object_id[1], "known")
+  expect_false(anyNA(out$legend$object_id))
+  expect_identical(sg_mask_status(out)$status, "staged")
+})

@@ -148,11 +148,14 @@ sg_import_masque <- function(path, image = NULL, mask = NULL) {
     legend$label[fresh] <- ids[fresh]
     legend$object_id[fresh] <- keys
   }
+  image_key <- source$image %||% .sg_masque_image_key(image)
   stage <- function(plane, reviewed) {
     if (is.null(plane)) return(NULL)
     provenance <- ref$mask$provenance %||% list()
     provenance$connectivity <- 4L
     provenance$masque <- list(
+      source_image = image_key,
+      channels = unlist(source$channels, use.names = FALSE),
       image_sha256 = meta$image_sha256, labels_sha256 = plane$sha,
       reviewed_on_device = reviewed
     )
@@ -268,6 +271,7 @@ sg_import_masque <- function(path, image = NULL, mask = NULL) {
     .sg_abort("The reviewed mask has been modified.",
               class = "sg_conflict_error", code = "REVISION_CONFLICT")
   }
+  image_key <- .sg_check_mask_source(image, mask)
   channels <- .sg_whole(channels)
   depth <- if (is.matrix(px)) 1L else dim(px)[3L]
   if (!length(channels) %in% c(1L, 3L) || any(channels > depth)) {
@@ -288,13 +292,30 @@ sg_import_masque <- function(path, image = NULL, mask = NULL) {
 
   # Version 1 binds the original R objects without sending their metadata.
   fingerprint <- function(x) digest::digest(x, algo = "sha256", serializeVersion = 2L)
-  fields <- c("pixels", "channels", "id", "resolution", "plane", "origin",
-              "bands", "value_semantics", "source_digest", "transform_digest")
   source <- list(
-    image = fingerprint(unclass(image)[fields]),
+    image = image_key,
     mask = fingerprint(list(mask$id, mask$image_id, mask$review, legend)),
     revision = status$revision, channels = as.list(channels)
   )
   list(mask = mask, source = source, preview = preview, legend = legend,
        reviewed = identical(status$status, "reviewed"))
+}
+
+.sg_masque_image_key <- function(image) {
+  fields <- c("pixels", "channels", "id", "resolution", "plane", "origin",
+              "bands", "value_semantics", "source_digest", "transform_digest")
+  digest::digest(unclass(image)[fields], algo = "sha256", serializeVersion = 2L)
+}
+
+# A returned proposal can have both a model origin and a tablet origin.
+# Re-exporting it must not replace a stale binding with a new one.
+.sg_check_mask_source <- function(image, mask) {
+  key <- .sg_masque_image_key(image)
+  for (record in list(mask$provenance$masque, mask$provenance$hitl)) {
+    if (!is.null(record$source_image) && !identical(record$source_image, key)) {
+      .sg_abort("Image content or calibration has changed since annotation.",
+                class = "sg_conflict_error", code = "REVISION_CONFLICT")
+    }
+  }
+  key
 }

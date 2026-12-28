@@ -25,9 +25,9 @@ sg_package_model(
 
 \item{description}{Character or \code{NULL}. Short description of the model.}
 
-\item{include_training_data}{Logical. Include training data in the archive?
-Default \code{FALSE}. When \code{TRUE}, the dataset manifest (not the pixels) is
-included; tiles stay in their own integrity-checked dataset directory.}
+\item{include_training_data}{Logical. If \code{TRUE}, report a missing dataset
+manifest. The archive always includes an attached manifest, including
+image and subject identifiers. Training pixels stay outside the archive.}
 
 \item{format}{Character. Archive format: \code{"segmantR"} (default),
 \code{"cellpose"}, or \code{"both"}.}
@@ -55,6 +55,9 @@ when the model has one, \code{license.json} when a licence is given, the
 weights under \verb{weights/} (or a hashed relative reference when
 \code{embed_weights = FALSE}) and \code{checksums.sha256} covering every file.
 Python environments are never copied into a bundle.
+Choose a destination outside the source weights. External weights
+must reside below the archive's parent directory. The archive is
+written and checked before replacing an existing destination.
 }
 \examples{
 # a dedicated directory with a stand-in weight file

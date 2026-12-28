@@ -37,6 +37,10 @@
 #'   `"percentile"`), `low`, `high` describing the normalisation the trainer
 #'   applies (recorded, not applied here).
 #' @param backend Optional target backend name recorded in the manifest.
+#' @param group_splits Optional named character vector assigning each group
+#'   to `"train"`, `"validation"` or `"test"`. This keeps groups in their
+#'   original splits as more images arrive. With fixed assignments, omit
+#'   `split`. The manifest records the observed proportions by group.
 #'
 #' @return An `sg_dataset_manifest` list conforming to
 #'   `dataset-manifest.schema.json`.
@@ -67,7 +71,7 @@ sg_dataset_manifest <- function(pairs, tile_size = 256L, overlap = 0L,
                                 partial_tiles = c("exclude", "keep"),
                                 require_reviewed = FALSE,
                                 normalization = list(method = "none"),
-                                backend = NULL) {
+                                backend = NULL, group_splits = NULL) {
   group_by <- match.arg(group_by)
   mask_type <- match.arg(mask_type)
   partial_tiles <- match.arg(partial_tiles)
@@ -82,6 +86,9 @@ sg_dataset_manifest <- function(pairs, tile_size = 256L, overlap = 0L,
       overlap >= tile_size) {
     .sg_abort("{.arg overlap} must be in [0, tile_size).",
               code = "PARAMETER_OUT_OF_RANGE")
+  }
+  if (!is.null(group_splits) && !missing(split)) {
+    .sg_abort("Choose fixed group assignments or split proportions.")
   }
   props <- .sg_split_props(split)
   if (!is.list(pairs) || length(pairs) == 0L) {
@@ -124,6 +131,10 @@ sg_dataset_manifest <- function(pairs, tile_size = 256L, overlap = 0L,
       )
     }
     .sg_assert_training_mask(msk, mask_type, i)
+    if (isTRUE(require_reviewed) && !sg_mask_status(msk)$consistent) {
+      .sg_abort("Pair {i} has changed since review.",
+                class = "sg_conflict_error", code = "REVISION_CONFLICT")
+    }
     n_ch <- if (length(dim(img$pixels)) == 3L) dim(img$pixels)[3] else 1L
     chans <- img$channels
     if (length(chans) != n_ch) chans <- paste0("ch", seq_len(n_ch))
@@ -184,7 +195,17 @@ sg_dataset_manifest <- function(pairs, tile_size = 256L, overlap = 0L,
   }
   groups <- sort(unique(vapply(sources, function(s) s$group, "")),
                  method = "radix")
-  assignment <- .sg_assign_groups(groups, props, seed)
+  if (is.null(group_splits)) {
+    assignment <- .sg_assign_groups(groups, props, seed)
+  } else {
+    if (!is.character(group_splits) || !is.null(dim(group_splits)) ||
+        anyDuplicated(names(group_splits)) || !setequal(names(group_splits), groups) ||
+        !all(group_splits %in% .sg_splits)) {
+      .sg_abort("Assign each group to exactly one known split.", code = "SPLIT_LEAKAGE")
+    }
+    assignment <- as.list(group_splits[groups])
+    props <- vapply(.sg_splits, function(part) mean(group_splits == part), 0)
+  }
   for (i in seq_along(sources)) {
     sources[[i]]$split <- assignment[[sources[[i]]$group]]
   }
@@ -554,7 +575,8 @@ print.sg_dataset_manifest <- function(x, ...) {
 #'   directory or a `dataset_manifest.json` path.
 #' @param mask_type Optional mask type the consumer requires (e.g.
 #'   `"instance"` for StarDist).
-#' @param check_files Logical; read and check tile files of a directory.
+#' @param check_files Logical. Check prepared tile payloads including the
+#'   test split, either in memory or on disk.
 #' @param error Logical; signal the first failure instead of reporting it.
 #'
 #' @return An `sg_validation_report` with `ok`, `checks` and `error`.
@@ -641,9 +663,11 @@ sg_validate_training_manifest <- function(x, mask_type = NULL,
       s <- man$sources[[t$source_index]]
       o <- s$origin
       shape <- unlist(s$shape_yx)
-      r0 <- (t$y - o$y) / o$downsample
-      c0 <- (t$x - o$x) / o$downsample
-      if (r0 < 0 || c0 < 0 || r0 + t$height > shape[1] ||
+      pos <- c(t$y - o$y, t$x - o$x) / o$downsample
+      r0 <- round(pos[1])
+      c0 <- round(pos[2])
+      if (any(!is.finite(pos)) || any(abs(pos - round(pos)) > 1e-6) ||
+          r0 < 0 || c0 < 0 || r0 + t$height > shape[1] ||
           c0 + t$width > shape[2]) {
         .sg_abort("Tile {.val {t$tile_id}} lies outside its source image.",
                   code = "DIMENSION_MISMATCH")
@@ -660,6 +684,15 @@ sg_validate_training_manifest <- function(x, mask_type = NULL,
                 class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
     }
     checks$add("dataset_digest", "ok", man$dataset_digest)
+    if (inherits(x, "sg_training_set") && is.null(root) && check_files) {
+      expected <- tile_ids[!vapply(man$tiles, function(t) t$excluded, logical(1))]
+      if (length(x$tiles) != length(expected) || !setequal(names(x$tiles), expected)) {
+        .sg_abort("In-memory tiles do not match the manifest.",
+                  class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
+      }
+      .sg_training_tiles(x)
+      checks$add("tile_payloads", "ok", paste(length(expected), "tile(s)"))
+    }
     if (!is.null(root) && check_files) {
       if (file.exists(file.path(root, "integrity.json"))) {
         inv <- .sg_verify_inventory(root)
@@ -673,7 +706,16 @@ sg_validate_training_manifest <- function(x, mask_type = NULL,
       }
       n_checked <- 0L
       for (t in man$tiles) {
-        if (is.null(t$mask_path)) next
+        if (isTRUE(t$excluded)) next
+        if (is.null(t$image_path) || is.null(t$mask_path)) {
+          .sg_abort("Missing tile paths in the prepared dataset.",
+                    class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
+        }
+        image <- .sg_read_tiff(.sg_resolve_in_root(root, t$image_path))$data
+        if (!.sg_training_image_matches(image, t$image_digest)) {
+          .sg_abort("Tile {.val {t$tile_id}} image digest mismatch.",
+                    class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
+        }
         tif <- .sg_read_tiff(.sg_resolve_in_root(root, t$mask_path))
         labels <- .sg_labels_from_tiff(tif, c(t$height, t$width),
                                        .sg_checklist())

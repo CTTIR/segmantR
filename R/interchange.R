@@ -264,6 +264,13 @@ print.sg_capabilities <- function(x, ...) {
   if (is.integer(x) || is.logical(x)) "int32" else "float64"
 }
 
+#' Band descriptor for manifests and channel comparisons
+#' @noRd
+.sg_band_descriptor <- function(bands, i) {
+  list(c = as.integer(bands$c[i]), name = bands$name[i],
+       wavelength_nm = bands$wavelength_nm[i], fwhm_nm = bands$fwhm_nm[i])
+}
+
 #' Image descriptor for manifests
 #' @noRd
 .sg_image_descriptor <- function(image) {
@@ -275,8 +282,7 @@ print.sg_capabilities <- function(x, ...) {
   bands <- image$bands
   band_rows <- if (is.null(bands)) NULL else lapply(seq_len(nrow(bands)),
                                                     function(i) {
-    list(c = as.integer(bands$c[i]), name = bands$name[i],
-         wavelength_nm = bands$wavelength_nm[i], fwhm_nm = bands$fwhm_nm[i])
+    .sg_band_descriptor(bands, i)
   })
   finite <- px[is.finite(px)]
   src_name <- image$metadata$source_name

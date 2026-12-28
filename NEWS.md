@@ -1,5 +1,21 @@
 # segmantR (development version)
 
+* Collect reviewed pairs with `sg_hitl_add()` or the optional training
+  controls in `sg_app()`. Use `sg_hitl_prepare()`, `sg_hitl_train()` and
+  `sg_hitl_propose()` to train StarDist and stage the next mask for review.
+  Fixed subject assignments keep validation and test groups separate as
+  the collection grows.
+* Start with pretrained fluorescence proposals or fine-tune the same
+  StarDist base. Replace an existing review with `sg_hitl_replace()`
+  while retaining its subject, channel and split.
+* Check the image binding before plotting or re-exporting tablet masks.
+  Shiny protects unsaved candidates and checks uploaded returns before
+  collection. A full dataset check now covers in-memory tiles as well.
+* Keep large instance IDs distinct during StarDist training. Validate
+  model files before prediction and stage training and archive writes
+  to protect existing models if saving fails.
+* `sg_package_model()` now resolves relative archive paths before changing
+  into the temporary directory.
 * `sg_export_masque()` and `sg_import_masque()` exchange an image preview
   and exact instance labels with Masque on iPad. The Masque panel in
   `sg_app()` supports the same workflow. Returns are staged for review.

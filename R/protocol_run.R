@@ -181,6 +181,7 @@ sg_protocol_run <- function(image, protocol, ..., output = c("mask", "run")) {
   for (i in seq_along(decl)) {
     val <- inputs[[decl[[i]]$role]]
     if (is.null(val)) next
+    if (inherits(val, "sg_trained_model")) .sg_require_model_content(val)
     d <- if (inherits(val, "sg_image")) dim(val$pixels) else
       if (inherits(val, "sg_mask")) dim(val$labels) else NULL
     if (!is.null(d) && !identical(as.integer(d[1:2]), as.integer(grid[1:2]))) {
@@ -479,10 +480,8 @@ sg_protocol_run <- function(image, protocol, ..., output = c("mask", "run")) {
     model_name <- "custom"
     custom <- inputs$trained_model$model_path
   }
-  ch <- sel$pixels
-  q <- stats::quantile(ch, c(params$normalize_low, params$normalize_high) /
-                         100, names = FALSE, na.rm = TRUE, type = 7)
-  if (q[2] > q[1]) ch <- (ch - q[1]) / (q[2] - q[1])
+  ch <- .sg_stardist_normalize(sel$pixels,
+                                c(params$normalize_low, params$normalize_high))
   scale <- if (!is.null(params$pixel_size_um)) {
     ctx$calibration$pixel_size$x / params$pixel_size_um
   } else {

@@ -82,6 +82,57 @@ originals in R for measurements and to verify the return. For a photo
 first opened on the tablet, use `sg_import_masque("photo.masque")` or
 upload the file in an empty app session. Masque files are unencrypted.
 
+## Train StarDist from reviewed masks
+
+To start with fluorescent nuclei before collecting any local labels, choose
+the nuclear channel explicitly. StarDist may download pretrained weights on
+first use. Keep the original objects for importing the tablet return.
+
+```r
+proposal <- sg_hitl_propose("2D_versatile_fluo", img, channel = 1L,
+                            path = "first.masque")
+saveRDS(list(image = img, mask = proposal), "first-source.rds")
+# After editing first.masque on the tablet
+back <- sg_import_masque("first-edited.masque", img, proposal)
+```
+
+Open a dedicated Shiny session with the returned candidate. Inspect the
+overlay, correct it and select **Mark candidate as reviewed**. Choose the
+input channel, enter a pseudonymous subject ID and assign the subject to
+a split. Use **Add reviewed image**, then **Finish and return pairs to R**.
+Resume with the returned list for the next field. If a reviewed field
+needs a correction, reopen it with the collection and use **Replace
+collected review**. Keep the earlier collection as a separate file.
+
+```r
+pairs <- list()
+pairs <- shiny::runApp(sg_app(back, training_pairs = pairs))
+saveRDS(pairs, "reviews-01.rds")
+```
+
+Collect separate training and validation subjects before fitting. Keep
+test subjects apart for the final evaluation. The model learns from the
+selected channel of the original images. Use the same channel name, pixel
+scale and intensity convention in every round.
+To fine-tune the fluorescence model, set `base_model = "2D_versatile_fluo"`
+in `sg_hitl_train()`. The default starts a new network.
+
+```r
+dataset <- sg_hitl_prepare(pairs, tile_size = 64L)
+dataset$manifest$split$tile_counts
+# Requires Python with StarDist and TensorFlow.
+fit <- sg_hitl_train(pairs, save_path = "round-01", n_epochs = 20L)
+sg_package_model(fit, "round-01.segmantR", overwrite = FALSE)
+proposal <- sg_hitl_propose(fit, next_image, path = "next.masque")
+saveRDS(list(image = next_image, mask = proposal), "next-source.rds")
+```
+
+Open `next.masque` on iPad. After editing, import the return with
+`sg_import_masque("edited.masque", next_image, proposal)` and inspect the
+candidate in the next session. Predictions and tablet reviews always
+require a separate review in R. See the [worked example](vignettes/protocols-and-interop.Rmd)
+for the full cycle.
+
 ## Reproducible protocols and exchange
 
 Besides the direct segmentation functions (`sg_segment_threshold()`,

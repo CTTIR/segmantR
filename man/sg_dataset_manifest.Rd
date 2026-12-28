@@ -16,7 +16,8 @@ sg_dataset_manifest(
   partial_tiles = c("exclude", "keep"),
   require_reviewed = FALSE,
   normalization = list(method = "none"),
-  backend = NULL
+  backend = NULL,
+  group_splits = NULL
 )
 }
 \arguments{
@@ -52,6 +53,11 @@ reviewed (\code{"not_reviewed"}).}
 applies (recorded, not applied here).}
 
 \item{backend}{Optional target backend name recorded in the manifest.}
+
+\item{group_splits}{Optional named character vector assigning each group
+to \code{"train"}, \code{"validation"} or \code{"test"}. This keeps groups in their
+original splits as more images arrive. With fixed assignments, omit
+\code{split}. The manifest records the observed proportions by group.}
 }
 \value{
 An \code{sg_dataset_manifest} list conforming to

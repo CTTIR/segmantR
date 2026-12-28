@@ -18,8 +18,8 @@ sg_plot_overlay(
 \arguments{
 \item{image}{An \code{sg_image} object.}
 
-\item{mask}{An \code{sg_mask} object with the same height and width as
-\code{image}, or \code{NULL} to show the image only.}
+\item{mask}{An \code{sg_mask} object with matching dimensions, origin, plane
+and image binding, or \code{NULL} to show the image only.}
 
 \item{channel}{Integer, which channel to display (default \code{1L}).}
 

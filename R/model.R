@@ -159,14 +159,17 @@ plot.sg_trained_model <- function(x, ...) {
 #' weights under `weights/` (or a hashed relative reference when
 #' `embed_weights = FALSE`) and `checksums.sha256` covering every file.
 #' Python environments are never copied into a bundle.
+#' Choose a destination outside the source weights. External weights
+#' must reside below the archive's parent directory. The archive is
+#' written and checked before replacing an existing destination.
 #'
 #' @param trained_model An `sg_trained_model` object.
 #' @param output_path Character. Path for the output archive file.
 #' @param name Character or `NULL`. Human-readable model name.
 #' @param description Character or `NULL`. Short description of the model.
-#' @param include_training_data Logical. Include training data in the archive?
-#'   Default `FALSE`. When `TRUE`, the dataset manifest (not the pixels) is
-#'   included; tiles stay in their own integrity-checked dataset directory.
+#' @param include_training_data Logical. If `TRUE`, report a missing dataset
+#'   manifest. The archive always includes an attached manifest, including
+#'   image and subject identifiers. Training pixels stay outside the archive.
 #' @param format Character. Archive format: `"segmantR"` (default),
 #'   `"cellpose"`, or `"both"`.
 #' @param embed_weights Logical; copy weights into the archive (default) or
@@ -199,56 +202,50 @@ sg_package_model <- function(trained_model, output_path, name = NULL,
     cli::cli_abort("{.arg trained_model} must be an {.cls sg_trained_model} object.")
   }
   format <- match.arg(format)
+  if (!is.character(output_path) || length(output_path) != 1L ||
+      is.na(output_path) || !nzchar(trimws(output_path)) ||
+      !dir.exists(dirname(output_path)) || dir.exists(output_path) ||
+      isTRUE(nzchar(Sys.readlink(output_path), keepNA = TRUE))) {
+    .sg_abort("Choose a local archive file in an existing directory.")
+  }
+  for (flag in list(overwrite, embed_weights, include_training_data)) {
+    if (!is.logical(flag) || length(flag) != 1L || is.na(flag) || !is.null(dim(flag))) {
+      .sg_abort("Archive switches must be TRUE or FALSE.")
+    }
+  }
   if (file.exists(output_path) && !overwrite) {
     .sg_abort("Archive {.file {basename(output_path)}} already exists.",
               class = "sg_conflict_error", code = "DESTINATION_EXISTS")
   }
+  parent <- normalizePath(dirname(output_path), winslash = "/", mustWork = TRUE)
+  target <- file.path(parent, basename(output_path))
+  weight_root <- .sg_bundle_source(trained_model, target, embed_weights)
+  model_src <- normalizePath(trained_model$model_path, winslash = "/", mustWork = TRUE)
+  files <- .sg_weight_files(model_src, weight_root)
 
   staging_dir <- tempfile("segmantR_pkg_")
   dir.create(staging_dir, recursive = TRUE)
   on.exit(unlink(staging_dir, recursive = TRUE), add = TRUE)
 
   # Copy or reference model weights (relative structure preserved)
-  model_src <- trained_model$model_path
-  weight_files <- list()
   representation <- trained_model$representation %||% "unknown"
-  relative_to <- "bundle"
-  if (file.exists(model_src)) {
-    is_dir <- isTRUE(file.info(model_src)$isdir)
-    src_root <- if (is_dir) model_src else dirname(model_src)
-    rel <- if (is_dir) {
-      .sg_list_rel_files(model_src)
-    } else {
-      basename(model_src)
-    }
-    rel <- rel[!grepl("(^|/)\\.", rel)]
-    if (representation == "unknown") {
-      representation <- .sg_guess_representation(model_src, rel)
-    }
-    full <- file.path(src_root, rel)
-    if (embed_weights) {
-      dest <- file.path(staging_dir, "weights", rel)
-      for (d in unique(dirname(dest))) dir.create(d, recursive = TRUE,
-                                                  showWarnings = FALSE)
-      file.copy(full, dest, overwrite = TRUE)
-      paths <- file.path("weights", rel)
-    } else {
-      relative_to <- "bundle_parent"
-      prefix <- if (is_dir) basename(model_src) else NULL
-      paths <- if (is.null(prefix)) rel else file.path(prefix, rel)
-    }
-    hashes <- .sg_sha256_file(full)
-    sizes <- file.info(full)$size
-    weight_files <- lapply(seq_along(paths), function(i) {
-      list(path = paths[i], size_bytes = .sg_json_int(sizes[i]),
-           sha256 = hashes[i])
-    })
+  if (representation == "unknown") {
+    representation <- .sg_guess_representation(model_src, files$rel)
   }
-  weights_digest <- if (length(weight_files)) {
-    .sg_digest_json(weight_files)
-  } else {
-    NULL
+  relative_to <- if (embed_weights) "bundle" else "bundle_parent"
+  if (embed_weights) {
+    dest <- file.path(staging_dir, files$paths)
+    for (d in unique(dirname(dest))) {
+      dir.create(d, recursive = TRUE, showWarnings = FALSE)
+    }
+    if (!all(file.copy(files$full, dest)) ||
+        !identical(.sg_sha256_file(dest), files$hashes)) {
+      .sg_abort("Could not verify the copied model weights.",
+                class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
+    }
   }
+  weight_files <- files$entries
+  weights_digest <- .sg_digest_json(weight_files)
 
   mc <- trained_model$model_card %||% list()
   lic <- license %||% trained_model$license
@@ -314,7 +311,7 @@ sg_package_model <- function(trained_model, output_path, name = NULL,
     packaged = format(Sys.time(), "%Y-%m-%dT%H:%M:%S"),
     segmantR_version = as.character(utils::packageVersion("segmantR")),
     format = format,
-    extensions = .sg_json_object()
+    extensions = .sg_json_object(list(weight_root = weight_root))
   )
   .sg_schema_assert(card, "model-card.schema.json", what = "model card")
   .sg_write_json(card, file.path(staging_dir, "model_card.json"))
@@ -324,8 +321,7 @@ sg_package_model <- function(trained_model, output_path, name = NULL,
   sg_hash_assets(staging_dir, write = "sha256sum")
 
   # Create ZIP with relative paths
-  if (file.exists(output_path)) unlink(output_path)
-  .sg_zip_dir(staging_dir, output_path)
+  .sg_save_bundle(staging_dir, target, overwrite)
 
   cli::cli_inform(c("v" = "Model packaged to {.path {output_path}}."))
   invisible(output_path)
@@ -348,13 +344,19 @@ sg_package_model <- function(trained_model, output_path, name = NULL,
 #' @noRd
 .sg_zip_dir <- function(dir, zipfile) {
   rel <- .sg_list_rel_files(dir)
-  zipfile <- normalizePath(zipfile, winslash = "/", mustWork = FALSE)
+  # ZIP writers change into the staging directory. Resolve the existing
+  # parent first, as the output file itself need not exist yet.
+  parent <- normalizePath(dirname(zipfile), winslash = "/", mustWork = TRUE)
+  zipfile <- file.path(parent, basename(zipfile))
   if (requireNamespace("zip", quietly = TRUE)) {
     zip::zip(zipfile, files = rel, root = dir, mode = "mirror")
   } else {
     owd <- setwd(dir)
     on.exit(setwd(owd), add = TRUE)
     utils::zip(zipfile, files = rel, flags = "-9Xq")
+  }
+  if (!file.exists(zipfile) || !isTRUE(file.size(zipfile) > 0)) {
+    .sg_abort("The model archive was not written.")
   }
   invisible(zipfile)
 }
@@ -404,7 +406,9 @@ sg_load_model <- function(path, expected_digest = NULL, allow_legacy = TRUE) {
   })
   .sg_check_archive_listing(listing)
   extract_dir <- tempfile("segmantR_load_")
-  dir.create(extract_dir, recursive = TRUE)
+  dir.create(extract_dir, recursive = TRUE, mode = "0700")
+  retain <- FALSE
+  on.exit(if (!retain) unlink(extract_dir, recursive = TRUE, expand = FALSE))
   ok <- tryCatch({
     utils::unzip(path, exdir = extract_dir)
     TRUE
@@ -413,20 +417,17 @@ sg_load_model <- function(path, expected_digest = NULL, allow_legacy = TRUE) {
     .sg_abort("Model archive could not be extracted (corrupt archive).",
               class = "sg_integrity_error", code = "ARCHIVE_UNSAFE")
   }
-  links <- list.files(extract_dir, recursive = TRUE, full.names = TRUE,
-                      all.files = TRUE)
-  if (any(nzchar(Sys.readlink(links)))) {
+  links <- file.path(extract_dir, .sg_list_rel_files(extract_dir))
+  if (any(nzchar(Sys.readlink(links), keepNA = TRUE), na.rm = TRUE)) {
     .sg_abort("Model archive contains symbolic links.",
               class = "sg_security_error", code = "ARCHIVE_UNSAFE")
   }
 
-  # Find model_card.json
-  card_path <- list.files(extract_dir, pattern = "model_card\\.json$",
-                          recursive = TRUE, full.names = TRUE)
-  if (length(card_path) == 0L) {
+  card_path <- file.path(extract_dir, "model_card.json")
+  if (!file.exists(card_path)) {
     cli::cli_abort("No {.file model_card.json} found in archive {.path {path}}.")
   }
-  card <- .sg_read_json(card_path[1])
+  card <- .sg_read_json(card_path)
 
   integrity <- "unverified"
   bundle_digest <- NULL
@@ -469,37 +470,13 @@ sg_load_model <- function(path, expected_digest = NULL, allow_legacy = TRUE) {
               class = "sg_capability_error", code = "UNSUPPORTED_BACKEND")
   }
 
-  # Find weights
-  model_path <- if (dir.exists(file.path(extract_dir, "weights"))) {
+  w <- card$weights
+  model_path <- if (!is.null(w)) {
+    .sg_restore_weights(card, path, extract_dir)
+  } else if (dir.exists(file.path(extract_dir, "weights"))) {
     file.path(extract_dir, "weights")
   } else {
-    weights_dir <- list.dirs(extract_dir, recursive = TRUE, full.names = TRUE)
-    weights_match <- weights_dir[grepl("weights", weights_dir)]
-    if (length(weights_match) > 0L) weights_match[1] else extract_dir
-  }
-  w <- card$weights
-  if (!is.null(w)) {
-    files_ok <- is.list(w) && is.list(w$files %||% list()) &&
-      all(vapply(w$files %||% list(), function(f) {
-        is.list(f) && is.character(f$path) && length(f$path) == 1L &&
-          is.character(f$sha256) && grepl("^[0-9a-f]{64}$", f$sha256)
-      }, logical(1)))
-    if (!files_ok || (!isTRUE(w$embedded) && length(w$files) == 0L)) {
-      .sg_abort("Model card weights section is malformed.",
-                class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
-    }
-  }
-  if (!is.null(w) && !isTRUE(w$embedded)) {
-    base <- dirname(normalizePath(path, winslash = "/"))
-    for (f in w$files) {
-      full <- .sg_resolve_in_root(base, f$path, must_exist = TRUE)
-      if (.sg_sha256_file(full) != f$sha256) {
-        .sg_abort("Referenced weight file {.file {f$path}} does not match its hash.",
-                  class = "sg_integrity_error", code = "INTEGRITY_MISMATCH")
-      }
-    }
-    first <- strsplit(w$files[[1]]$path, "/", fixed = TRUE)[[1]][1]
-    model_path <- file.path(base, first)
+    extract_dir
   }
 
   read_opt <- function(name) {
@@ -522,6 +499,8 @@ sg_load_model <- function(path, expected_digest = NULL, allow_legacy = TRUE) {
   result$weights_digest <- w$digest %||% NULL
   result$integrity <- integrity
   result$card <- card
+  if (!is.null(w)) result$content_digest <- .sg_model_files_digest(model_path)
+  retain <- is.null(w) || isTRUE(w$embedded)
 
   cli::cli_inform(c(
     "v" = "Loaded model from {.path {path}}.",
@@ -544,6 +523,10 @@ sg_load_model <- function(path, expected_digest = NULL, allow_legacy = TRUE) {
   }
   # Directory entries ("dir/") are validated without their trailing slash.
   files <- sub("/$", "", names)
+  if (anyDuplicated(files)) {
+    .sg_abort("Model archive has duplicate entries.",
+              class = "sg_integrity_error", code = "ARCHIVE_UNSAFE")
+  }
   bad <- vapply(files, function(n) {
     tryCatch({
       .sg_check_relpath(n)
@@ -617,7 +600,7 @@ sg_model_card <- function(trained_model) {
   mc <- trained_model$model_card
   for (nm in names(mc)) {
     fields <- c(fields, nm)
-    values <- c(values, as.character(mc[[nm]]))
+    values <- c(values, paste(as.character(mc[[nm]]), collapse = ", "))
   }
 
   # Print
