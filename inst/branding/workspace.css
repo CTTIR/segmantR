@@ -52,6 +52,7 @@
 .sg-hint, #backend_status { color: var(--hsi-muted); font-size: 13px; margin: 0 0 10px; }
 #backend_status, #review_status, #message { overflow-wrap: anywhere; }
 #channel_ui, #discard { margin-top: 10px; }
+#export_masque { margin-bottom: 12px; }
 #parameter_ui { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 8px; }
 #parameter_ui .checkbox { margin-top: 0; }
 #parameter_ui .form-group:has(.checkbox,select,input[type="text"]) { grid-column: 1 / -1; }

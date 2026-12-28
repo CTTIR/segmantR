@@ -17,7 +17,8 @@ and/or \code{mask}, or the path of an interchange bundle (imported as staged).}
 (\code{segmantR-control-v1}) is planned and not implemented; other values
 signal an \code{sg_capability_error}.}
 
-\item{...}{Options: \code{read_only} (logical, disables running and review).}
+\item{...}{Options: \code{read_only} (logical, prevents changes to the workspace
+but allows downloads).}
 }
 \value{
 A \code{shiny.appobj}.
@@ -28,8 +29,16 @@ objects instead of global options. The app offers image/channel/band
 selection, a protocol picker with a parameter form generated from the
 protocol registry, mask overlay, backend status for optional DNN
 protocols, a staged/reviewed workflow with explicit overwrite
-confirmation, and export of a neutral interchange bundle. There is no
-code entry of any kind.
+confirmation, and export of a neutral interchange bundle.
+}
+\details{
+With the optional packages \code{png} and \code{zip} (3.0.0 or later), the Masque
+panel exports the selected channel and the reviewed mask, falling back
+to the current candidate or an empty mask. Return the file to the same
+image and mask.
+To import a standalone tablet document, start with an empty workspace.
+Every import is staged for review, including masks reviewed on the tablet.
+The app respects the existing Shiny upload limit.
 }
 \examples{
 app <- sg_app(list(image = sg_example_image("fluorescence_nuclei")))
@@ -39,5 +48,6 @@ if (interactive()) {
 }
 }
 \seealso{
-\code{\link[=sg_run_app]{sg_run_app()}}, \code{\link[=sg_control_capabilities]{sg_control_capabilities()}}
+\code{\link[=sg_run_app]{sg_run_app()}}, \code{\link[=sg_export_masque]{sg_export_masque()}}, \code{\link[=sg_import_masque]{sg_import_masque()}},
+\code{\link[=sg_control_capabilities]{sg_control_capabilities()}}
 }

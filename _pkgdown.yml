@@ -89,8 +89,9 @@ reference:
     contents:
       - starts_with("sg_protocol_")
   - title: Interchange and QuPath
-    desc: The neutral interchange format, asset inventories, QuPath programs and the StarDist adapter.
+    desc: The neutral interchange format, Masque files, asset inventories, QuPath programs and the StarDist adapter.
     contents:
+      - sg_export_masque
       - sg_export_interchange
       - sg_import_interchange
       - sg_validate_interchange

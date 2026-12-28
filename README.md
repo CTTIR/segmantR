@@ -61,6 +61,27 @@ source grid with the result. `sg_instance_proposals()` returns per-frame
 instance labels for review. Validate the method on your image type before
 using those labels as cell counts.
 
+## Edit a mask on iPad
+
+Install `png` and `zip` (version 3.0.0 or later). In `sg_app()`, use the
+**Masque** panel to download a working copy. Keep the original image and
+mask open, edit the file in Masque and upload the returned file for review.
+
+The same steps work in R with the image and mask from the example above.
+
+```r
+sg_export_masque(img, run$mask, "nuclei.masque", name = "Nuclei")
+# Save the edited file from Masque as nuclei-edited.masque.
+back <- sg_import_masque("nuclei-edited.masque", img, run$mask)
+sg_plot_overlay(back$image, back$mask)
+sg_mask_status(back$mask)$status  # "staged"
+```
+
+The file contains an 8-bit preview and exact instance labels. Keep the
+originals in R for measurements and to verify the return. For a photo
+first opened on the tablet, use `sg_import_masque("photo.masque")` or
+upload the file in an empty app session. Masque files are unencrypted.
+
 ## Reproducible protocols and exchange
 
 Besides the direct segmentation functions (`sg_segment_threshold()`,

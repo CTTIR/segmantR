@@ -7,8 +7,15 @@
 #' selection, a protocol picker with a parameter form generated from the
 #' protocol registry, mask overlay, backend status for optional DNN
 #' protocols, a staged/reviewed workflow with explicit overwrite
-#' confirmation, and export of a neutral interchange bundle. There is no
-#' code entry of any kind.
+#' confirmation, and export of a neutral interchange bundle.
+#'
+#' With the optional packages `png` and `zip` (3.0.0 or later), the Masque
+#' panel exports the selected channel and the reviewed mask, falling back
+#' to the current candidate or an empty mask. Return the file to the same
+#' image and mask.
+#' To import a standalone tablet document, start with an empty workspace.
+#' Every import is staged for review, including masks reviewed on the tablet.
+#' The app respects the existing Shiny upload limit.
 #'
 #' @param input `NULL`, an `sg_image`, an `sg_mask`, a list with `image`
 #'   and/or `mask`, or the path of an interchange bundle (imported as staged).
@@ -17,10 +24,12 @@
 #' @param control `"off"`. The local control service
 #'   (`segmantR-control-v1`) is planned and not implemented; other values
 #'   signal an `sg_capability_error`.
-#' @param ... Options: `read_only` (logical, disables running and review).
+#' @param ... Options: `read_only` (logical, prevents changes to the workspace
+#'   but allows downloads).
 #'
 #' @return A `shiny.appobj`.
-#' @seealso [sg_run_app()], [sg_control_capabilities()]
+#' @seealso [sg_run_app()], [sg_export_masque()], [sg_import_masque()],
+#'   [sg_control_capabilities()]
 #' @export
 #' @examples
 #' app <- sg_app(list(image = sg_example_image("fluorescence_nuclei")))
@@ -52,6 +61,12 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
               code = "PROTOCOL_NOT_FOUND", class = "sg_protocol_error")
   }
   read_only <- isTRUE(opts$read_only)
+  masque_available <- tryCatch({
+    .sg_masque_require()
+    TRUE
+  }, sg_capability_error = function(e) FALSE)
+  masque_help <- "Install png and zip (version 3.0.0 or later) for tablet exchange."
+  upload_limit <- min(64 * 2^20, getOption("shiny.maxRequestSize", 5 * 2^20))
   choices <- stats::setNames(
     protos$id,
     paste0(protos$title, ifelse(protos$status == "optional",
@@ -77,7 +92,7 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
             choices = c("Fluorescence nuclei" = "fluorescence_nuclei",
                         "H&E breast" = "he_breast",
                         "Four-channel multiplex" = "multiplex_4ch")),
-          shiny::actionButton("load_example", "Load example"),
+          if (!read_only) shiny::actionButton("load_example", "Load example"),
           shiny::uiOutput("channel_ui")
         ),
         shiny::tags$section(
@@ -149,7 +164,7 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
             "Replace the reviewed mask (explicit overwrite)", value = FALSE),
           shiny::actionButton("accept", "Mark candidate as reviewed",
                               class = if (read_only) "disabled" else "sg-accept"),
-          shiny::actionButton("discard", "Discard candidate")
+          if (!read_only) shiny::actionButton("discard", "Discard candidate")
         ),
         shiny::tags$section(
           class = "sg-panel",
@@ -157,6 +172,46 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
           shiny::p(class = "sg-hint",
             "Export uses the reviewed mask when available. Otherwise it uses the candidate."),
           shiny::downloadButton("export", "Export interchange bundle (.zip)")
+        ),
+        shiny::tags$section(
+          class = "sg-panel",
+          shiny::h2("Masque"),
+          if (!masque_available) {
+            shiny::helpText(masque_help)
+          } else {
+            shiny::tagList(
+              shiny::conditionalPanel(
+                "output.has_image",
+                shiny::p(class = "sg-hint",
+                  shiny::textOutput("masque_source", inline = TRUE)),
+                shiny::downloadButton("export_masque", "Download .masque")
+              ),
+              if (!read_only) shiny::tagList(
+                shiny::conditionalPanel("output.has_image",
+                  shiny::p(class = "sg-hint",
+                    "Keep this image and mask open until you load the return.")),
+                shiny::conditionalPanel("!output.has_image",
+                  shiny::p(class = "sg-hint",
+                    "Open a file created on iPad. For a return from R,",
+                    "load the original image and mask first.")),
+                shiny::fileInput("masque_file", "File from Masque",
+                                 accept = ".masque"),
+                shiny::p(class = "sg-hint", sprintf(
+                  "Upload limit of %g MiB. The server may apply a lower limit.",
+                  upload_limit / 2^20)),
+                shiny::conditionalPanel(
+                  "!output.has_candidate",
+                  shiny::actionButton("import_masque", "Stage for review")
+                ),
+                shiny::conditionalPanel(
+                  "output.has_candidate",
+                  shiny::p(class = "sg-hint",
+                    "This replaces the current candidate. The reviewed mask is kept."),
+                  shiny::actionButton("replace_masque", "Replace candidate with return")
+                )
+              )
+            )
+          }
         )
       )
     )
@@ -178,8 +233,22 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
       })
     }
 
+    # A browser update is asynchronous. Revoke consent on the server as
+    # soon as either mask changes, even before the checkbox is redrawn.
+    overwrite_allowed <- shiny::reactiveVal(FALSE)
+    reset_overwrite <- function() {
+      overwrite_allowed(FALSE)
+      shiny::updateCheckboxInput(session, "confirm_overwrite", value = FALSE)
+    }
+    shiny::observeEvent(input$confirm_overwrite, {
+      overwrite_allowed(isTRUE(input$confirm_overwrite) &&
+                          !is.null(rv$candidate) && !is.null(rv$reviewed))
+    }, priority = 100)
+
     shiny::observeEvent(input$load_example, {
+      if (read_only) return(set_message("The app is read-only."))
       rv$image <- sg_example_image(input$example)
+      reset_overwrite()
       rv$candidate <- NULL
       rv$reviewed <- NULL
       rv$run <- NULL
@@ -188,6 +257,8 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
 
     output$has_image <- shiny::reactive(!is.null(rv$image))
     shiny::outputOptions(output, "has_image", suspendWhenHidden = FALSE)
+    output$has_candidate <- shiny::reactive(!is.null(rv$candidate))
+    shiny::outputOptions(output, "has_candidate", suspendWhenHidden = FALSE)
 
     output$channel_ui <- shiny::renderUI({
       img <- rv$image
@@ -298,6 +369,7 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
         cand <- sg_stage_mask(cand, source = paste(input$protocol, "app run"))
       }
       rv$candidate <- cand
+      reset_overwrite()
       set_message(sprintf("%s: %d object(s) staged for review (revision %s).",
                           input$protocol, run$record$outputs$mask$label_count,
                           substr(run$record$outputs$mask$revision, 1, 19)))
@@ -319,7 +391,7 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
         } else {
           sg_replace_mask(rv$reviewed, cand,
                           expected_revision = sg_mask_revision(rv$reviewed),
-                          overwrite = isTRUE(input$confirm_overwrite))
+                          overwrite = overwrite_allowed())
         }
         sg_review_mask(base, reviewer = "app",
                        expected_revision = sg_mask_revision(base))
@@ -327,11 +399,15 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
       if (is.null(res)) return()
       rv$reviewed <- res
       rv$candidate <- NULL
+      reset_overwrite()
       set_message(paste("Reviewed revision", sg_mask_revision(res)))
     })
 
     shiny::observeEvent(input$discard, {
+      if (read_only) return(set_message("The app is read-only."))
       rv$candidate <- NULL
+      rv$run <- NULL
+      reset_overwrite()
       set_message("Candidate discarded; reviewed data unchanged.")
     })
 
@@ -384,6 +460,8 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
           expected_revision = event$revision))
         if (!is.null(result)) {
           rv$candidate <- result
+          rv$run <- NULL
+          reset_overwrite()
           set_message("Cell correction staged. Review before exporting.")
         }
       }
@@ -404,6 +482,91 @@ sg_app <- function(input = NULL, state = NULL, control = "off", ...) {
       shiny::req(rv$run, rv$run$measurements)
       utils::head(as.data.frame(rv$run$measurements), 10L)
     })
+
+    import_masque <- function(replace) {
+      if (read_only) return(set_message("The app is read-only."))
+      if (!masque_available) return(set_message(masque_help))
+      upload <- input$masque_file
+      if (!is.data.frame(upload) || nrow(upload) != 1L ||
+          !is.character(upload$name) || !is.character(upload$datapath) ||
+          !identical(tolower(tools::file_ext(upload$name)), "masque")) {
+        return(set_message("Choose one .masque file first."))
+      }
+      size <- file.size(upload$datapath)
+      if (!is.finite(size) || size <= 0 || size > upload_limit) {
+        return(set_message("The Masque file is missing, empty or exceeds the upload limit."))
+      }
+      if (replace && is.null(rv$candidate)) {
+        return(set_message("There is no candidate to replace."))
+      }
+      if (!replace && !is.null(rv$candidate)) {
+        return(set_message(
+          "Choose 'Replace candidate with return' to replace the current candidate."
+        ))
+      }
+      mask <- rv$reviewed %||% rv$candidate
+      if (is.null(rv$image) && !is.null(mask)) {
+        return(set_message("Load the original image and mask together before importing."))
+      }
+      # Do not echo server paths, client filenames or parser errors in the browser.
+      result <- tryCatch(
+        sg_import_masque(upload$datapath, image = rv$image, mask = mask),
+        error = function(e) NULL
+      )
+      if (is.null(result)) {
+        return(set_message(paste(
+          "Cannot import Masque. Check the file and the original image and mask.",
+          "Standalone files require an empty session."
+        )))
+      }
+      if (is.null(rv$image)) rv$image <- result$image
+      rv$candidate <- result$mask
+      rv$run <- NULL
+      reset_overwrite()
+      set_message(if (isTRUE(result$reviewed_on_device)) {
+        "Marked as reviewed in Masque. Candidate staged for separate review in R."
+      } else if (!is.null(result$snapshot)) {
+        paste("Masque draft staged for review in R.",
+              "The tablet's earlier review is available through sg_import_masque().")
+      } else {
+        "Masque draft staged for review in R."
+      })
+    }
+    shiny::observeEvent(input$import_masque, import_masque(FALSE))
+    shiny::observeEvent(input$replace_masque, import_masque(TRUE))
+
+    output$masque_source <- shiny::renderText({
+      layer <- if (!is.null(rv$reviewed)) {
+        "the reviewed mask"
+      } else if (!is.null(rv$candidate)) {
+        "the current candidate"
+      } else {
+        "a blank mask"
+      }
+      paste0("Export the selected channel with ", layer, ".")
+    })
+
+    output$export_masque <- shiny::downloadHandler(
+      filename = "segmantR.masque",
+      contentType = "application/vnd.etabli.masque+zip",
+      content = function(file) {
+        if (!masque_available) stop(masque_help)
+        if (is.null(rv$image)) stop("Load an image first.")
+        # The API requires a new file. Shiny may supply an existing destination.
+        path <- tempfile(fileext = ".masque")
+        on.exit(unlink(path), add = TRUE)
+        ok <- tryCatch({
+          sg_export_masque(rv$image, rv$reviewed %||% rv$candidate, path,
+                           channels = as.integer(input$channel %||% 1L))
+          file.copy(path, file, overwrite = TRUE)
+        }, warning = function(e) FALSE, error = function(e) FALSE)
+        if (!isTRUE(ok)) {
+          msg <- "Cannot export Masque. Check the selected channel and instance mask."
+          set_message(msg)
+          stop(msg, call. = FALSE)
+        }
+      }
+    )
 
     output$export <- shiny::downloadHandler(
       filename = function() "segmantR-bundle.zip",

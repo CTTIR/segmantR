@@ -56,6 +56,7 @@ Suggests:
     magick,
     nanoparquet,
     openssl,
+    png,
     processx,
     reticulate (>= 1.35),
     rmarkdown,
@@ -63,7 +64,7 @@ Suggests:
     testthat (>= 3.1.7),
     tiff,
     withr,
-    zip
+    zip (>= 3.0.0)
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 Config/Needs/website: CTTIR/themakR

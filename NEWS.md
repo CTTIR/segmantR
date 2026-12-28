@@ -1,5 +1,9 @@
 # segmantR (development version)
 
+* `sg_export_masque()` and `sg_import_masque()` exchange an image preview
+  and exact instance labels with Masque on iPad. The Masque panel in
+  `sg_app()` supports the same workflow. Returns are staged for review.
+  A tablet document created independently opens as a new image and mask.
 * `sg_extract_upper_mean()` measures upper-tail intensities within each
   object, reporting ties, available support and sparse label IDs. It
   recognises content-bound masks and respects image and mask exclusions.
