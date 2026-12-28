@@ -56,17 +56,18 @@ sg_train_stardist(
 
 - n_rays:
 
-  Number of radial directions for a new model. Fine-tuning preserves the
-  pretrained architecture.
+  Number of radial directions (at least three) for a new model.
+  Fine-tuning preserves the pretrained architecture.
 
 - grid:
 
-  Subsampling grid (length 2) for a new model.
+  Two positive powers of two for a new model's subsampling grid.
 
 - normalize:
 
-  Percentiles (length 2) for per-tile normalisation, recorded in the
-  model card.
+  Lower and upper percentiles from 0 to 100 for per-channel, per-tile
+  normalisation. If the percentile limits coincide, use the observed
+  range. Constant channels map to zero.
 
 - save_path:
 
@@ -85,7 +86,7 @@ sg_train_stardist(
 
 - seed:
 
-  Integer seed passed to the Python random number generators.
+  Non-negative integer seed for Python, NumPy and TensorFlow.
 
 - verbose:
 
@@ -113,7 +114,12 @@ The manifest is checked across all groups. Only training and validation
 tile payloads are read. Use
 [`sg_validate_training_manifest()`](https://cttir.github.io/segmantR/reference/sg_validate_training_manifest.md)
 on the prepared directory for a full integrity check including test
-data.
+data. StarDist uses unsigned 16-bit instances to compute radial targets.
+For this computation each tile is numbered consecutively from one, up to
+65,535 objects. Original labels and the manifest remain unchanged. New
+models require complete tiles divisible by eight times the grid along
+each axis. Recorded training settings take precedence over any
+conflicting user-supplied model card fields.
 
 ## Examples
 

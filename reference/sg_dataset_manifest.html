@@ -85,7 +85,8 @@ different splits, and every tile records its bounds, plane, object list
 <span>  partial_tiles <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"exclude"</span>, <span class="st">"keep"</span><span class="op">)</span>,</span>
 <span>  require_reviewed <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  normalization <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span>,</span>
-<span>  backend <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  backend <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  group_splits <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -148,6 +149,13 @@ applies (recorded, not applied here).</p></dd>
 
 <dt id="arg-backend">backend<a class="anchor" aria-label="anchor" href="#arg-backend"></a></dt>
 <dd><p>Optional target backend name recorded in the manifest.</p></dd>
+
+
+<dt id="arg-group-splits">group_splits<a class="anchor" aria-label="anchor" href="#arg-group-splits"></a></dt>
+<dd><p>Optional named character vector assigning each group
+to <code>"train"</code>, <code>"validation"</code> or <code>"test"</code>. This keeps groups in their
+original splits as more images arrive. With fixed assignments, omit
+<code>split</code>. The manifest records the observed proportions by group.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -123,17 +123,18 @@ Fine-tuning copies its configuration and weights into a new model under
 
 
 <dt id="arg-n-rays">n_rays<a class="anchor" aria-label="anchor" href="#arg-n-rays"></a></dt>
-<dd><p>Number of radial directions for a new model. Fine-tuning
+<dd><p>Number of radial directions (at least three) for a new model. Fine-tuning
 preserves the pretrained architecture.</p></dd>
 
 
 <dt id="arg-grid">grid<a class="anchor" aria-label="anchor" href="#arg-grid"></a></dt>
-<dd><p>Subsampling grid (length 2) for a new model.</p></dd>
+<dd><p>Two positive powers of two for a new model's subsampling grid.</p></dd>
 
 
 <dt id="arg-normalize">normalize<a class="anchor" aria-label="anchor" href="#arg-normalize"></a></dt>
-<dd><p>Percentiles (length 2) for per-tile normalisation,
-recorded in the model card.</p></dd>
+<dd><p>Lower and upper percentiles from 0 to 100 for per-channel,
+per-tile normalisation. If the percentile limits coincide, use the
+observed range. Constant channels map to zero.</p></dd>
 
 
 <dt id="arg-save-path">save_path<a class="anchor" aria-label="anchor" href="#arg-save-path"></a></dt>
@@ -152,7 +153,7 @@ license, ...), see <code><a href="new_sg_trained_model.html">new_sg_trained_mode
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>Integer seed passed to the Python random number generators.</p></dd>
+<dd><p>Non-negative integer seed for Python, NumPy and TensorFlow.</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
@@ -179,7 +180,13 @@ and fine-tuning.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The manifest is checked across all groups. Only training and
 validation tile payloads are read. Use <code><a href="sg_validate_training_manifest.html">sg_validate_training_manifest()</a></code>
-on the prepared directory for a full integrity check including test data.</p>
+on the prepared directory for a full integrity check including test data.
+StarDist uses unsigned 16-bit instances to compute radial targets. For
+this computation each tile is numbered consecutively from one, up to
+65,535 objects. Original labels and the manifest remain unchanged.
+New models require complete tiles divisible by eight times the grid
+along each axis. Recorded training settings take precedence over any
+conflicting user-supplied model card fields.</p>
     </div>
 
     <div class="section level2">

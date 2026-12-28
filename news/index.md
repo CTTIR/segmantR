@@ -2,6 +2,31 @@
 
 ## segmantR (development version)
 
+- Collect reviewed pairs with
+  [`sg_hitl_add()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  or the optional training controls in
+  [`sg_app()`](https://cttir.github.io/segmantR/reference/sg_app.md).
+  Use
+  [`sg_hitl_prepare()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md),
+  [`sg_hitl_train()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  and
+  [`sg_hitl_propose()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  to train StarDist and stage the next mask for review. Fixed subject
+  assignments keep validation and test groups separate as the collection
+  grows.
+- Start with pretrained fluorescence proposals or fine-tune the same
+  StarDist base. Replace an existing review with
+  [`sg_hitl_replace()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  while retaining its subject, channel and split.
+- Check the image binding before plotting or re-exporting tablet masks.
+  Shiny protects unsaved candidates and checks uploaded returns before
+  collection. A full dataset check now covers in-memory tiles as well.
+- Keep large instance IDs distinct during StarDist training. Validate
+  model files before prediction and stage training and archive writes to
+  protect existing models if saving fails.
+- [`sg_package_model()`](https://cttir.github.io/segmantR/reference/sg_package_model.md)
+  now resolves relative archive paths before changing into the temporary
+  directory.
 - [`sg_export_masque()`](https://cttir.github.io/segmantR/reference/sg_export_masque.md)
   and
   [`sg_import_masque()`](https://cttir.github.io/segmantR/reference/sg_export_masque.md)

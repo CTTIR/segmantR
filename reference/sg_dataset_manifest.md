@@ -22,7 +22,8 @@ sg_dataset_manifest(
   partial_tiles = c("exclude", "keep"),
   require_reviewed = FALSE,
   normalization = list(method = "none"),
-  backend = NULL
+  backend = NULL,
+  group_splits = NULL
 )
 ```
 
@@ -83,6 +84,13 @@ sg_dataset_manifest(
 - backend:
 
   Optional target backend name recorded in the manifest.
+
+- group_splits:
+
+  Optional named character vector assigning each group to `"train"`,
+  `"validation"` or `"test"`. This keeps groups in their original splits
+  as more images arrive. With fixed assignments, omit `split`. The
+  manifest records the observed proportions by group.
 
 ## Value
 

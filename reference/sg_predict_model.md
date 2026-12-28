@@ -7,7 +7,9 @@ so parameters are validated and recorded, the backend is checked at the
 point of use, and the resulting mask is **staged** with the model digest
 in its provenance. Predictions never overwrite reviewed masks; use
 [`sg_replace_mask()`](https://cttir.github.io/segmantR/reference/sg_mask_review.md)
-to adopt a reviewed result explicitly.
+to adopt a reviewed result explicitly. A StarDist model's saved
+percentile levels and detection thresholds are used unless overridden.
+Normalisation applies to the entire selected channel at prediction time.
 
 ## Usage
 

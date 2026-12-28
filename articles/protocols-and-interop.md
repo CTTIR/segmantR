@@ -294,7 +294,7 @@ list.files(dest)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson"
 bundle$bundle_digest
-#> [1] "sha256:62e565c5ac0b668e83474eccf13af69356c4a6f4b69fb7575ff5218d103beb61"
+#> [1] "sha256:4d4eafeef71dec6fa3286a934bbbace9b4115cc02bd39b64b0bf0b2ea0791a8c"
 ```
 
 On import, integrity, schema, dtype, orientation, plane, legend and
@@ -387,32 +387,58 @@ require the original image and mask in the session.
 
 ## 3. Training data, StarDist training and prediction
 
-Dataset manifests tile image/mask pairs and split them by origin so
-tiles of one subject never appear in two splits.
+### Collect independent fields
+
+The example uses different synthetic fields with known labels. In
+practice, keep the test subjects separate from model development and
+label them independently. Use a pseudonymous subject ID across all
+slides and fields from the same subject. Image and subject IDs travel
+with the model manifest.
 
 ``` r
 
-mask <- sg_cleanup_labels(sg_example_mask("fluorescence_nuclei"),
-                          disconnected = "split")
-pairs <- lapply(c("A", "B", "C"), function(s) {
-  list(image = img, mask = mask, subject_id = s)
-})
-ts <- sg_prepare_training_data(pairs, tile_size = 32L,
-                               split = c(train = 0.34, validation = 0.33,
-                                         test = 0.33))
+field <- function(i) {
+  key <- paste0("field-", i)
+  x <- matrix(seq_len(64 * 64) / 4096, 64, 64)
+  labels <- matrix(0L, 64, 64)
+  labels[(row(x) - 16 - i)^2 + (col(x) - 17)^2 <= 8^2] <- 1L
+  labels[(row(x) - 44)^2 + (col(x) - 48 + i)^2 <= 9^2] <- 2L
+  image <- new_sg_image(x + 2 * (labels > 0), channels = "Nuclei", id = key)
+  list(image = image, mask = new_sg_mask(labels, image_id = key))
+}
+pairs <- list()
+for (i in seq_len(6)) {
+  f <- field(i)
+  # Only the synthetic example has known reference geometry.
+  known <- sg_review_mask(f$mask, reviewer = "Synthetic example")
+  part <- c(rep("train", 4), "validation", "test")[i]
+  pairs <- sg_hitl_add(pairs, f$image, known, paste0("S", i), part)
+}
+ts <- sg_hitl_prepare(pairs, tile_size = 64L)
 ts
-#> <sg_training_set> dataset-59bd8753d8c7688e: 12 tiles (instance)
-#> Splits: test=4, train=4, validation=4
-sg_validate_training_manifest(ts$manifest, mask_type = "instance")$ok
-#> [1] TRUE
+#> <sg_training_set> dataset-b71acd55912380d9: 6 tiles (instance)
+#> Splits: test=1, train=4, validation=1
+sg_validate_training_manifest(ts)
+#> <sg_validation_report>: ok
+#> schema: ok
+#> split_leakage: ok
+#> tile_bounds: ok
+#> dataset_digest: ok
+#> tile_payloads: ok
+counts <- ts$manifest$split$tile_counts
+if (counts$train != 4L || counts$validation != 1L || counts$test != 1L) {
+  cli::cli_abort("Unexpected split counts in the synthetic collection.")
+}
 ```
 
-A foreground/background mask is not accepted as instance training data:
+Each image needs an approved, non-empty instance mask. Positive labels
+identify individual connected objects. A foreground mask that merges two
+separate nuclei under one ID is rejected.
 
 ``` r
 
-binary <- new_sg_mask(ifelse(mask$labels > 0L, 1L, 0L))
-try(sg_dataset_manifest(list(list(image = img, mask = binary,
+binary <- new_sg_mask(ifelse(f$mask$labels > 0L, 1L, 0L))
+try(sg_dataset_manifest(list(list(image = f$image, mask = binary,
                                   subject_id = "A")), tile_size = 32L))
 #> Error in .sg_assert_training_mask(msk, mask_type, i) : 
 #>   Pair 1: the mask looks like a foreground/background mask, not an
@@ -423,20 +449,93 @@ try(sg_dataset_manifest(list(list(image = img, mask = binary,
 #>   them).
 ```
 
-Training needs the Python `stardist` and `tensorflow` modules; all data
-checks run before Python is touched:
+Use
+[`sg_prepare_training_data()`](https://cttir.github.io/segmantR/reference/sg_prepare_training_data.md)
+directly for other training designs. The optional `group_splits`
+argument accepts fixed assignments such as
+`c(S1 = "train", S2 = "validation")`. With fixed assignments, an
+existing subject retains its split as new subjects arrive.
+
+### Train, inspect and correct the next field
+
+StarDist training requires Python with `stardist` and `tensorflow`.
+Inspect the tile counts first. Training uses complete tiles containing
+instances. Validation tiles determine the detection thresholds. Test
+tiles are excluded from fitting and threshold selection. A short run on
+these shapes only checks that the software works.
 
 ``` r
 
-model <- sg_train_stardist(ts, n_epochs = 50L, save_path = "models",
-                           model_card = list(
-                             data_domain = "synthetic fluorescence nuclei",
-                             limitations = "demonstration only",
-                             license = list(id = "CC-BY-4.0")))
-sg_package_model(model, "nuclei.segmantR")
-loaded <- sg_load_model("nuclei.segmantR")   # checksums verified
-pred <- sg_predict_model(loaded, img, output = "run")
-sg_mask_status(pred$mask)$status              # "staged"
+fit <- sg_hitl_train(pairs, save_path = "round-01", tile_size = 64L,
+                     n_epochs = 4L, steps_per_epoch = 8L)
+sg_package_model(fit, "round-01.segmantR", overwrite = FALSE)
+loaded <- sg_load_model("round-01.segmantR", allow_legacy = FALSE)
+next_image <- field(7)$image
+proposal <- sg_hitl_propose(loaded, next_image, "next.masque")
+stopifnot(sg_mask_status(proposal)$status == "staged")
+saveRDS(list(image = next_image, mask = proposal), "next-source.rds")
+```
+
+Correct the file on the tablet and save the result as `edited.masque`.
+Inspect it in a dedicated local Shiny session. Choose **Mark candidate
+as reviewed** only after checking the whole field. Set the subject ID to
+`S7`, select **train**, then **Add reviewed image**. Choose **Finish and
+return pairs to R** before closing the session. The collection is kept
+in memory until you save it.
+
+``` r
+
+original <- readRDS("next-source.rds")
+back <- sg_import_masque("edited.masque", original$image, original$mask)
+updated <- shiny::runApp(sg_app(back, training_pairs = pairs))
+saveRDS(updated, "reviews-02.rds")
+fit2 <- sg_hitl_train(updated, save_path = "round-02", tile_size = 64L)
+```
+
+Alternatively, after visual inspection in R, approve the revision you
+inspected and add the reviewed pair explicitly.
+
+``` r
+
+revision <- sg_mask_revision(back$mask)
+sg_plot_overlay(back$image, back$mask)
+# Continue only after checking this revision.
+approved <- sg_review_mask(back$mask, expected_revision = revision)
+updated <- sg_hitl_add(pairs, back$image, approved, "S7", "train")
+```
+
+To start an annotation campaign from pretrained fluorescence weights,
+use `sg_hitl_propose("2D_versatile_fluo", image, channel = 1L)` on a
+nuclear channel. StarDist may download the model when first used. Set
+`base_model = "2D_versatile_fluo"` in
+[`sg_hitl_train()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+to fine-tune those weights. Verify that no pretrained model used the
+independent evaluation images for fitting.
+
+To correct a field that is already in the collection, retain its
+revision before editing. Review the corrected mask in R, then update
+just that field.
+
+``` r
+
+field <- updated[[1L]]
+before <- field$annotation_revision
+# Inspect and approve a correction to field$mask on field$image first.
+revised <- sg_hitl_replace(updated, field$image, corrected, before)
+saveRDS(revised, "reviews-03.rds")
+```
+
+Each round fits a model on the cumulative collection. When the model and
+thresholds are fixed, compare predictions with independent references.
+Report the number of subjects and fields along with the scores.
+
+``` r
+
+held_out <- Filter(function(p) p$split == "test", updated)
+scores <- lapply(held_out, function(p) {
+  predicted <- sg_hitl_propose(fit2, p$image)
+  sg_evaluate_segmentation(predicted, p$mask)
+})
 ```
 
 ## 4. QuPath and StarDist

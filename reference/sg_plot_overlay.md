@@ -28,8 +28,8 @@ sg_plot_overlay(
 
 - mask:
 
-  An `sg_mask` object with the same height and width as `image`, or
-  `NULL` to show the image only.
+  An `sg_mask` object with matching dimensions, origin, plane and image
+  binding, or `NULL` to show the image only.
 
 - channel:
 

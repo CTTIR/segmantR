@@ -129,6 +129,12 @@ Annotation tasks, corrections, training data, models and model bundles.
   : Create an annotation task for human review
 - [`sg_apply_corrections()`](https://cttir.github.io/segmantR/reference/sg_apply_corrections.md)
   : Apply manual corrections to a segmentation mask
+- [`sg_hitl_add()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  [`sg_hitl_replace()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  [`sg_hitl_prepare()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  [`sg_hitl_train()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  [`sg_hitl_propose()`](https://cttir.github.io/segmantR/reference/sg_hitl_add.md)
+  : Train a cell instance model from reviewed annotations
 - [`sg_active_learning_loop()`](https://cttir.github.io/segmantR/reference/sg_active_learning_loop.md)
   : Prepare annotation tasks for caller-driven segmentation refinement
 - [`sg_prepare_training_data()`](https://cttir.github.io/segmantR/reference/sg_prepare_training_data.md)

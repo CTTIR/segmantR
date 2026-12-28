@@ -31,7 +31,8 @@ sg_validate_training_manifest(
 
 - check_files:
 
-  Logical; read and check tile files of a directory.
+  Logical. Check prepared tile payloads including the test split, either
+  in memory or on disk.
 
 - error:
 
