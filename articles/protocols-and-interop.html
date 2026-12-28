@@ -357,7 +357,7 @@ and a SHA-256 inventory.</p>
 <span><span class="co">#&gt; [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        </span></span>
 <span><span class="co">#&gt; [5] "measurements.csv" "objects.geojson"</span></span>
 <span><span class="va">bundle</span><span class="op">$</span><span class="va">bundle_digest</span></span>
-<span><span class="co">#&gt; [1] "sha256:0779ce0a5d91687085784373913ea189f2c57ff2433aee730f9b801fb1920c51"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "sha256:62e565c5ac0b668e83474eccf13af69356c4a6f4b69fb7575ff5218d103beb61"</span></span></code></pre></div>
 <p>On import, integrity, schema, dtype, orientation, plane, legend and
 agreement between GeoJSON and TIFF are verified. The resulting mask is
 returned as a <strong>staged</strong> mask:</p>
@@ -398,13 +398,48 @@ returned as a <strong>staged</strong> mask:</p>
 <span>                            overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/sg_mask_status.html">sg_mask_status</a></span><span class="op">(</span><span class="va">replaced</span><span class="op">)</span><span class="op">$</span><span class="va">status</span></span>
 <span><span class="co">#&gt; [1] "reviewed"</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="edit-an-instance-mask-in-masque">Edit an instance mask in Masque<a class="anchor" aria-label="anchor" href="#edit-an-instance-mask-in-masque"></a>
+</h3>
+<p>For pencil edits on iPad, export a full-resolution preview with the
+original labels. Use one channel for greyscale or supply three indices
+in RGB order. Omit <code>mask</code> to start with a blank layer. The
+file is unencrypted, so choose a non-identifying display name and an
+appropriate transfer route.</p>
+<p>The example checks an unedited return. After editing on the tablet,
+pass the saved file as the first argument of
+<code><a href="../reference/sg_export_masque.html">sg_import_masque()</a></code>. Keep the same source objects, including
+their review history, for that call.</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"png"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"zip"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span>    <span class="fu">utils</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"zip"</span><span class="op">)</span> <span class="op">&gt;=</span> <span class="st">"3.0.0"</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".masque"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/sg_export_masque.html">sg_export_masque</a></span><span class="op">(</span><span class="va">img</span>, <span class="va">run</span><span class="op">$</span><span class="va">mask</span>, <span class="va">path</span>, name <span class="op">=</span> <span class="st">"Nuclei"</span>, channels <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span>
+<span>  <span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_export_masque.html">sg_import_masque</a></span><span class="op">(</span><span class="va">path</span>, <span class="va">img</span>, <span class="va">run</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">mask</span><span class="op">$</span><span class="va">labels</span>, <span class="va">run</span><span class="op">$</span><span class="va">mask</span><span class="op">$</span><span class="va">labels</span><span class="op">)</span>,</span>
+<span>            <span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/sg_mask_status.html">sg_mask_status</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span><span class="op">$</span><span class="va">status</span>, <span class="st">"staged"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/sg_plot_overlay.html">sg_plot_overlay</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">image</span>, <span class="va">result</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<p>The returned mask is a candidate, even when
+<code>result$reviewed_on_device</code> is true. If a draft includes an
+earlier review, inspect <code>result$snapshot</code> separately. Check
+the boundaries and the classes of new objects before accepting the
+candidate. Recompute measurements on the original image.</p>
+<p>For a file created independently on iPad, call
+<code>sg_import_masque(path)</code> without source objects. The returned
+image contains the uncalibrated preview. In Shiny, load such a file in
+an empty session. Linked returns require the original image and mask in
+the session.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="training-data-stardist-training-and-prediction">3. Training data, StarDist training and prediction<a class="anchor" aria-label="anchor" href="#training-data-stardist-training-and-prediction"></a>
 </h2>
 <p>Dataset manifests tile image/mask pairs and split them by origin so
 tiles of one subject never appear in two splits.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mask</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_cleanup_labels.html">sg_cleanup_labels</a></span><span class="op">(</span><span class="fu"><a href="../reference/sg_example_mask.html">sg_example_mask</a></span><span class="op">(</span><span class="st">"fluorescence_nuclei"</span><span class="op">)</span>,</span>
 <span>                          disconnected <span class="op">=</span> <span class="st">"split"</span><span class="op">)</span></span>
 <span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="op">{</span></span>
@@ -420,7 +455,7 @@ tiles of one subject never appear in two splits.</p>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
 <p>A foreground/background mask is not accepted as instance training
 data:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">binary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/new_sg_mask.html">new_sg_mask</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">mask</span><span class="op">$</span><span class="va">labels</span> <span class="op">&gt;</span> <span class="fl">0L</span>, <span class="fl">1L</span>, <span class="fl">0L</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu"><a href="../reference/sg_dataset_manifest.html">sg_dataset_manifest</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>image <span class="op">=</span> <span class="va">img</span>, mask <span class="op">=</span> <span class="va">binary</span>,</span>
 <span>                                  subject_id <span class="op">=</span> <span class="st">"A"</span><span class="op">)</span><span class="op">)</span>, tile_size <span class="op">=</span> <span class="fl">32L</span><span class="op">)</span><span class="op">)</span></span>
@@ -434,7 +469,7 @@ data:</p>
 <p>Training needs the Python <code>stardist</code> and
 <code>tensorflow</code> modules; all data checks run before Python is
 touched:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_train_stardist.html">sg_train_stardist</a></span><span class="op">(</span><span class="va">ts</span>, n_epochs <span class="op">=</span> <span class="fl">50L</span>, save_path <span class="op">=</span> <span class="st">"models"</span>,</span>
 <span>                           model_card <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>                             data_domain <span class="op">=</span> <span class="st">"synthetic fluorescence nuclei"</span>,</span>
@@ -451,7 +486,7 @@ touched:</p>
 <p><code><a href="../reference/sg_stardist_parameter_map.html">sg_stardist_parameter_map()</a></code> documents the correspondence
 between each protocol parameter and the QuPath StarDist extension,
 including parameters that cannot be honoured:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">map</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_stardist_parameter_map.html">sg_stardist_parameter_map</a></span><span class="op">(</span><span class="st">"stardist.2d.v1"</span>, <span class="st">"qupath"</span>,</span>
 <span>                                 normalize_scope <span class="op">=</span> <span class="st">"tile"</span>,</span>
 <span>                                 normalize_low <span class="op">=</span> <span class="fl">1</span>, normalize_high <span class="op">=</span> <span class="fl">99</span><span class="op">)</span></span>
@@ -477,7 +512,7 @@ including parameters that cannot be honoured:</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">16</span> classification          classify                      mapped</span></span></code></pre></div>
 <p>A QuPath program contains <code>run.json</code>, the Groovy templates
 and hashed resources. segmantR never starts QuPath itself.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">calibrated</span> <span class="op">&lt;-</span> <span class="va">img</span></span>
 <span><span class="va">calibrated</span><span class="op">$</span><span class="va">resolution</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>x_um <span class="op">=</span> <span class="fl">0.5</span>, y_um <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
 <span><span class="va">prog</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_export_qupath.html">sg_export_qupath</a></span><span class="op">(</span><span class="va">run</span><span class="op">$</span><span class="va">mask</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"qupath-import"</span><span class="op">)</span>,</span>
@@ -493,7 +528,7 @@ and hashed resources. segmantR never starts QuPath itself.</p>
 SavedModel or bioimage.io) and an image describing the binding, then run
 the template headless or from the Script Editor and import the
 results:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_export_qupath.html">sg_export_qupath</a></span><span class="op">(</span><span class="st">"stardist.2d.v1"</span>, <span class="st">"qupath-stardist"</span>,</span>
 <span>                       image <span class="op">=</span> <span class="va">calibrated</span>, image_name <span class="op">=</span> <span class="st">"nuclei.tif"</span>,</span>
 <span>                       model <span class="op">=</span> <span class="st">"dsb2018_heavy_augment.pb"</span>,</span>
@@ -510,7 +545,7 @@ results:</p>
 <div class="section level2">
 <h2 id="capabilities">5. Capabilities<a class="anchor" aria-label="anchor" href="#capabilities"></a>
 </h2>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">caps</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sg_interchange_capabilities.html">sg_interchange_capabilities</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">caps</span><span class="op">$</span><span class="va">profiles</span>, <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="va">p</span><span class="op">$</span><span class="va">status</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                    I0                    I1                   app </span></span>
@@ -534,7 +569,7 @@ segmentation settings on the intersection of valid pixels. The two
 signals described above are used to construct a synthetic pair of
 consecutive frames. Each frame has its own mask and recorded capture
 time.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pair</span> <span class="op">&lt;-</span> <span class="va">block</span></span>
 <span><span class="va">pair</span><span class="op">$</span><span class="va">frames</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  frame_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"demo-a"</span>, <span class="st">"demo-b"</span><span class="op">)</span>, slot <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.1</span><span class="op">)</span>,</span>

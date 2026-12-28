@@ -169,9 +169,12 @@ Versioned declarative segmentation protocols and their runs.
 
 ## Interchange and QuPath
 
-The neutral interchange format, asset inventories, QuPath programs and
-the StarDist adapter.
+The neutral interchange format, Masque files, asset inventories, QuPath
+programs and the StarDist adapter.
 
+- [`sg_export_masque()`](https://cttir.github.io/segmantR/reference/sg_export_masque.md)
+  [`sg_import_masque()`](https://cttir.github.io/segmantR/reference/sg_export_masque.md)
+  : Exchange an image and instance mask with Masque
 - [`sg_export_interchange()`](https://cttir.github.io/segmantR/reference/sg_export_interchange.md)
   : Export to the neutral interchange format
 - [`sg_import_interchange()`](https://cttir.github.io/segmantR/reference/sg_import_interchange.md)

@@ -294,7 +294,7 @@ list.files(dest)
 #> [1] "integrity.json"   "manifest.json"    "mask.legend.json" "mask.tif"        
 #> [5] "measurements.csv" "objects.geojson"
 bundle$bundle_digest
-#> [1] "sha256:0779ce0a5d91687085784373913ea189f2c57ff2433aee730f9b801fb1920c51"
+#> [1] "sha256:62e565c5ac0b668e83474eccf13af69356c4a6f4b69fb7575ff5218d103beb61"
 ```
 
 On import, integrity, schema, dtype, orientation, plane, legend and
@@ -344,6 +344,46 @@ replaced <- sg_replace_mask(reviewed, candidate,
 sg_mask_status(replaced)$status
 #> [1] "reviewed"
 ```
+
+### Edit an instance mask in Masque
+
+For pencil edits on iPad, export a full-resolution preview with the
+original labels. Use one channel for greyscale or supply three indices
+in RGB order. Omit `mask` to start with a blank layer. The file is
+unencrypted, so choose a non-identifying display name and an appropriate
+transfer route.
+
+The example checks an unedited return. After editing on the tablet, pass
+the saved file as the first argument of
+[`sg_import_masque()`](https://cttir.github.io/segmantR/reference/sg_export_masque.md).
+Keep the same source objects, including their review history, for that
+call.
+
+``` r
+
+if (requireNamespace("png", quietly = TRUE) &&
+    requireNamespace("zip", quietly = TRUE) &&
+    utils::packageVersion("zip") >= "3.0.0") {
+  path <- tempfile(fileext = ".masque")
+  sg_export_masque(img, run$mask, path, name = "Nuclei", channels = 1L)
+  result <- sg_import_masque(path, img, run$mask)
+  stopifnot(identical(result$mask$labels, run$mask$labels),
+            identical(sg_mask_status(result$mask)$status, "staged"))
+  sg_plot_overlay(result$image, result$mask)
+  unlink(path)
+}
+```
+
+The returned mask is a candidate, even when `result$reviewed_on_device`
+is true. If a draft includes an earlier review, inspect
+`result$snapshot` separately. Check the boundaries and the classes of
+new objects before accepting the candidate. Recompute measurements on
+the original image.
+
+For a file created independently on iPad, call `sg_import_masque(path)`
+without source objects. The returned image contains the uncalibrated
+preview. In Shiny, load such a file in an empty session. Linked returns
+require the original image and mask in the session.
 
 ## 3. Training data, StarDist training and prediction
 

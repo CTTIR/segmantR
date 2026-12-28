@@ -2,6 +2,14 @@
 
 ## segmantR (development version)
 
+- [`sg_export_masque()`](https://cttir.github.io/segmantR/reference/sg_export_masque.md)
+  and
+  [`sg_import_masque()`](https://cttir.github.io/segmantR/reference/sg_export_masque.md)
+  exchange an image preview and exact instance labels with Masque on
+  iPad. The Masque panel in
+  [`sg_app()`](https://cttir.github.io/segmantR/reference/sg_app.md)
+  supports the same workflow. Returns are staged for review. A tablet
+  document created independently opens as a new image and mask.
 - [`sg_extract_upper_mean()`](https://cttir.github.io/segmantR/reference/sg_extract_upper_mean.md)
   measures upper-tail intensities within each object, reporting ties,
   available support and sparse label IDs. It recognises content-bound

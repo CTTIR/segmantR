@@ -141,6 +141,19 @@
 <p>For a TIVITA scan or a Cubert frame, <code><a href="reference/sg_from_hsi_block.html">sg_from_hsi_block()</a></code> accepts one selected slot from a checked spectral block. Keep the validity mask and source grid with the result. <code><a href="reference/sg_from_hsi_block.html">sg_instance_proposals()</a></code> returns per-frame instance labels for review. Validate the method on your image type before using those labels as cell counts.</p>
 </div>
 <div class="section level2">
+<h2 id="edit-a-mask-on-ipad">Edit a mask on iPad<a class="anchor" aria-label="anchor" href="#edit-a-mask-on-ipad"></a>
+</h2>
+<p>Install <code>png</code> and <code>zip</code> (version 3.0.0 or later). In <code><a href="reference/sg_app.html">sg_app()</a></code>, use the <strong>Masque</strong> panel to download a working copy. Keep the original image and mask open, edit the file in Masque and upload the returned file for review.</p>
+<p>The same steps work in R with the image and mask from the example above.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="reference/sg_export_masque.html">sg_export_masque</a></span><span class="op">(</span><span class="va">img</span>, <span class="va">run</span><span class="op">$</span><span class="va">mask</span>, <span class="st">"nuclei.masque"</span>, name <span class="op">=</span> <span class="st">"Nuclei"</span><span class="op">)</span></span>
+<span><span class="co"># Save the edited file from Masque as nuclei-edited.masque.</span></span>
+<span><span class="va">back</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_export_masque.html">sg_import_masque</a></span><span class="op">(</span><span class="st">"nuclei-edited.masque"</span>, <span class="va">img</span>, <span class="va">run</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/sg_plot_overlay.html">sg_plot_overlay</a></span><span class="op">(</span><span class="va">back</span><span class="op">$</span><span class="va">image</span>, <span class="va">back</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/sg_mask_status.html">sg_mask_status</a></span><span class="op">(</span><span class="va">back</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span><span class="op">$</span><span class="va">status</span>  <span class="co"># "staged"</span></span></code></pre></div>
+<p>The file contains an 8-bit preview and exact instance labels. Keep the originals in R for measurements and to verify the return. For a photo first opened on the tablet, use <code>sg_import_masque("photo.masque")</code> or upload the file in an empty app session. Masque files are unencrypted.</p>
+</div>
+<div class="section level2">
 <h2 id="reproducible-protocols-and-exchange">Reproducible protocols and exchange<a class="anchor" aria-label="anchor" href="#reproducible-protocols-and-exchange"></a>
 </h2>
 <p>Besides the direct segmentation functions (<code><a href="reference/sg_segment_threshold.html">sg_segment_threshold()</a></code>, <code><a href="reference/sg_segment_watershed.html">sg_segment_watershed()</a></code>, <code><a href="reference/sg_segment_propagate.html">sg_segment_propagate()</a></code> and the optional Cellpose, StarDist and Mesmer wrappers), segmantR provides:</p>
@@ -155,7 +168,7 @@
 <strong>QuPath programs</strong>: readable Groovy templates driven by <code>run.json</code> for the Script Editor and <code>QuPath script</code>, and a StarDist parameter adapter.</li>
 </ul>
 <p>Continue with the run from the quickstart to verify its exported files.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bundle</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_export_interchange.html">sg_export_interchange</a></span><span class="op">(</span><span class="va">run</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"bundle"</span><span class="op">)</span>, image <span class="op">=</span> <span class="va">img</span><span class="op">)</span></span>
 <span><span class="va">back</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_import_interchange.html">sg_import_interchange</a></span><span class="op">(</span><span class="va">bundle</span><span class="op">$</span><span class="va">path</span>, expected_digest <span class="op">=</span> <span class="va">bundle</span><span class="op">$</span><span class="va">bundle_digest</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/sg_mask_status.html">sg_mask_status</a></span><span class="op">(</span><span class="va">back</span><span class="op">$</span><span class="va">mask</span><span class="op">)</span><span class="op">$</span><span class="va">status</span>  <span class="co"># "staged"</span></span></code></pre></div>
@@ -224,7 +237,7 @@
 <h2 id="histology-roi-annotations">Histology ROI annotations<a class="anchor" aria-label="anchor" href="#histology-roi-annotations"></a>
 </h2>
 <p>The <code>sg_roi_*</code> APIs represent vector annotations independently of integer instance masks and without an HSI annotation package dependency:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">frame</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_roi_frame.html">sg_roi_frame</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">80</span><span class="op">)</span>, pixel_size <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.8</span><span class="op">)</span>, pixel_unit <span class="op">=</span> <span class="st">"um"</span><span class="op">)</span></span>
 <span><span class="va">roi</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_roi_rect.html">sg_roi_rect</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">10</span>, <span class="fl">30</span>, <span class="fl">25</span>, label <span class="op">=</span> <span class="st">"tissue"</span><span class="op">)</span></span>
 <span><span class="va">layer</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sg_roi_layer_add.html">sg_roi_layer_add</a></span><span class="op">(</span><span class="fu"><a href="reference/sg_roi_layer.html">sg_roi_layer</a></span><span class="op">(</span><span class="st">"review"</span><span class="op">)</span>, <span class="va">roi</span><span class="op">)</span></span>

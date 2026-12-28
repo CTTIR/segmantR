@@ -54,6 +54,8 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="segmantr-development-version">segmantR (development version)<a class="anchor" aria-label="anchor" href="#segmantr-development-version"></a></h2>
 <ul><li>
+<code><a href="../reference/sg_export_masque.html">sg_export_masque()</a></code> and <code><a href="../reference/sg_export_masque.html">sg_import_masque()</a></code> exchange an image preview and exact instance labels with Masque on iPad. The Masque panel in <code><a href="../reference/sg_app.html">sg_app()</a></code> supports the same workflow. Returns are staged for review. A tablet document created independently opens as a new image and mask.</li>
+<li>
 <code><a href="../reference/sg_extract_upper_mean.html">sg_extract_upper_mean()</a></code> measures upper-tail intensities within each object, reporting ties, available support and sparse label IDs. It recognises content-bound masks and respects image and mask exclusions.</li>
 <li>
 <code><a href="../reference/sg_train_stardist.html">sg_train_stardist()</a></code> requires a nonempty validation split by default. Training-only fits require explicit permission via <code>require_validation = FALSE</code>. The trainer checks the fitting tiles against their manifest, and leaves test payloads unopened. Optimised StarDist thresholds survive model packaging as numeric fields in the model card.</li>
