@@ -50,9 +50,9 @@ mdl <- new_sg_trained_model(weights, backend = "cellpose",
                             base_model = "cyto3",
                             training_metrics = list(n_epochs = 50L))
 archive <- sg_package_model(mdl, tempfile(fileext = ".segmantR"))
-#> ✔ Model packaged to /tmp/RtmpshzmM8/file206252752bb2.segmantR.
+#> ✔ Model packaged to /tmp/RtmpR811Nc/file1f493e9c0b3c.segmantR.
 model <- sg_load_model(archive)
-#> ✔ Loaded model from /tmp/RtmpshzmM8/file206252752bb2.segmantR.
+#> ✔ Loaded model from /tmp/RtmpR811Nc/file1f493e9c0b3c.segmantR.
 #> ℹ Backend: cellpose, base: cyto3.
 model$integrity
 #> [1] "verified"

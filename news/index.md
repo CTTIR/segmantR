@@ -34,7 +34,9 @@
   iPad. The Masque panel in
   [`sg_app()`](https://cttir.github.io/segmantR/reference/sg_app.md)
   supports the same workflow. Returns are staged for review. A tablet
-  document created independently opens as a new image and mask.
+  document created independently opens as a new image and mask. Masque
+  files with names made up entirely of Unicode whitespace are now
+  rejected both on import and before writing a file for the tablet.
 - [`sg_extract_upper_mean()`](https://cttir.github.io/segmantR/reference/sg_extract_upper_mean.md)
   measures upper-tail intensities within each object, reporting ties,
   available support and sparse label IDs. It recognises content-bound

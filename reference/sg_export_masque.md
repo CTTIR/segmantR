@@ -38,8 +38,8 @@ sg_import_masque(path, image = NULL, mask = NULL)
 
 - name:
 
-  Display name to include in the file, up to 160 UTF-8 bytes. Use a name
-  that contains no sensitive information.
+  Non-blank display name of up to 160 UTF-8 bytes. Use a name that
+  contains no sensitive information.
 
 - channels:
 
