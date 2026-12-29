@@ -24,7 +24,7 @@ start with a blank mask. On return supply the same mask used for export.}
 
 \item{path}{Local path to a \code{.masque} file. Export requires a new file.}
 
-\item{name}{Display name to include in the file, up to 160 UTF-8 bytes.
+\item{name}{Non-blank display name of up to 160 UTF-8 bytes.
 Use a name that contains no sensitive information.}
 
 \item{channels}{One or three one-based channel indices for a greyscale

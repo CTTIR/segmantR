@@ -20,6 +20,8 @@
   and exact instance labels with Masque on iPad. The Masque panel in
   `sg_app()` supports the same workflow. Returns are staged for review.
   A tablet document created independently opens as a new image and mask.
+  Masque files with names made up entirely of Unicode whitespace are now
+  rejected both on import and before writing a file for the tablet.
 * `sg_extract_upper_mean()` measures upper-tail intensities within each
   object, reporting ties, available support and sparse label IDs. It
   recognises content-bound masks and respects image and mask exclusions.

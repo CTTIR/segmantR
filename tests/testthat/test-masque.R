@@ -346,3 +346,21 @@ test_that("a Masque preview must be one opaque frame matching its declared size"
   expect_error(.sg_masque_png(animated, 3L, 2L), "single opaque preview")
   expect_error(.sg_masque_png(bytes[1:32], 3L, 2L), class = "sg_integrity_error")
 })
+
+test_that("Masque display names agree with the tablet's Unicode byte limit", {
+  path <- masque_test_path()
+  fx <- masque_fixture()
+  full <- strrep("\u00c4", 80L)
+  for (name in c("\u00a0", "\u2009", "\u3000", paste0(full, "a"))) {
+    expect_error(sg_export_masque(fx$image, fx$mask, path, name = name),
+                 class = "sg_error")
+    expect_false(file.exists(path))
+  }
+  sg_export_masque(fx$image, fx$mask, path, name = full)
+  expect_identical(sg_import_masque(path, fx$image, fx$mask)$name, full)
+  blank <- masque_repack(path, edit = function(m, root) {
+    m$name <- "\u00a0\u2009\u3000"
+    m
+  })
+  expect_error(sg_import_masque(blank, fx$image, fx$mask), class = "sg_error")
+})

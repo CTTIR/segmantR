@@ -11,7 +11,7 @@
 #' @param mask An instance `sg_mask` in the same frame and plane. Use `NULL` to
 #'   start with a blank mask. On return supply the same mask used for export.
 #' @param path Local path to a `.masque` file. Export requires a new file.
-#' @param name Display name to include in the file, up to 160 UTF-8 bytes.
+#' @param name Non-blank display name of up to 160 UTF-8 bytes.
 #'   Use a name that contains no sensitive information.
 #' @param channels One or three one-based channel indices for a greyscale
 #'   or RGB preview, in display order. Values outside the unit interval
@@ -200,7 +200,12 @@ sg_import_masque <- function(path, image = NULL, mask = NULL) {
 }
 
 .sg_masque_name <- function(x) {
-  .sg_masque_string(x) && nchar(enc2utf8(x), type = "bytes") <= 160L
+  if (!.sg_masque_string(x)) return(FALSE)
+  name <- enc2utf8(x)
+  # Match the tablet's rejection of whitespace-only display names, including
+  # non-breaking and ideographic spaces. Preserve the actual display string.
+  validUTF8(name) && nchar(name, type = "bytes") <= 160L &&
+    nzchar(trimws(name, whitespace = "[\\h\\v]"))
 }
 
 .sg_masque_count <- function(x, limit) {
